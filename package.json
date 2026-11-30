@@ -5,7 +5,7 @@
   "type": "module",
   "dependencies": {
     "@apollo/client": "4.3.8",
-    "@entur/form": "10.3.2",
+    "@entur/form": "10.3.3",
     "@entur/icons": "10.1.2",
     "@entur/table": "5.2.2",
     "@graphiql/plugin-explorer": "5.1.5",
