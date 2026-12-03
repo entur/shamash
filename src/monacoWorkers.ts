@@ -6,7 +6,7 @@
 // (optimizeDeps cannot scan `?worker`). In app source Vite processes them
 // natively, so no optimizeDeps include/exclude juggling is needed.
 import JsonWorker from 'monaco-editor/esm/vs/language/json/json.worker.js?worker';
-import GraphQLWorker from 'monaco-graphql/esm/graphql.worker.js?worker';
+import GraphQLWorker from './graphql.worker?worker';
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker.js?worker';
 
 (globalThis as unknown as { MonacoEnvironment: unknown }).MonacoEnvironment = {
