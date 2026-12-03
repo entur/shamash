@@ -14,6 +14,10 @@ vi.mock('../../utils/graphQLFetcher', () => ({
   ),
 }));
 
+vi.mock('../../utils/restoreDefaultValues', () => ({
+  default: vi.fn((schema) => schema),
+}));
+
 vi.mock('graphql', () => ({
   buildClientSchema: vi.fn(() => ({})),
   getIntrospectionQuery: vi.fn(() => 'mock query'),

@@ -16,6 +16,7 @@ import {
 } from 'graphql';
 import queryString from 'query-string';
 import graphQLFetcher from '../../utils/graphQLFetcher';
+import restoreDefaultValues from '../../utils/restoreDefaultValues';
 import getPreferredTheme from '../../utils/getPreferredTheme';
 import { createInMemoryStorage } from '../../utils/inMemoryStorage';
 import history from '../../utils/history';
@@ -132,7 +133,7 @@ export const App: React.FC<AppProps> = ({
       fetcher({
         query: getIntrospectionQuery(),
       }).then((result) => {
-        setSchema(buildClientSchema(result.data));
+        setSchema(restoreDefaultValues(buildClientSchema(result.data)));
       });
   }, [fetcher]);
 
