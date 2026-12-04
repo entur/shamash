@@ -34,9 +34,9 @@ class EnturService {
 
     try {
       const response = await fetch(
-        `https://api.entur.io/geocoder/v1/autocomplete?text=${encodeURIComponent(
+        `https://api.entur.io/geocoder/v3/autocomplete?q=${encodeURIComponent(
           query
-        )}&size=${limit}&lang=no`,
+        )}&limit=${limit}&lang=no`,
         {
           headers: {
             'ET-Client-Name': this.clientName,
@@ -54,8 +54,13 @@ class EnturService {
         data.features?.map((feature: any) => ({
           properties: {
             id: feature.properties.id,
-            label: feature.properties.label,
-            category: feature.properties.category || [],
+            label:
+              feature.properties.names?.display ??
+              feature.properties.names?.default,
+            category: [
+              ...(feature.properties.stopPlaceTypes ?? []),
+              ...(feature.properties.categories ?? []),
+            ],
           },
         })) || []
       );

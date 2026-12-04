@@ -25,8 +25,25 @@ describe('EnturService', () => {
         {
           properties: {
             id: 'NSR:StopPlace:337',
-            label: 'Jernbanetorget',
-            category: ['onstreetBus', 'railStation'],
+            names: {
+              default: 'Jernbanetorget',
+              display: 'Jernbanetorget, Oslo',
+            },
+            layer: 'stopPlace',
+            source: 'nsr',
+            stopPlaceTypes: ['onstreetBus', 'railStation'],
+          },
+        },
+        {
+          properties: {
+            id: 'OSM:TopographicPlace:545260792',
+            names: {
+              default: 'Jernbanetorget Kafé',
+              display: 'Jernbanetorget Kafé, Oslo',
+            },
+            layer: 'poi',
+            source: 'openstreetmap',
+            categories: ['restaurant'],
           },
         },
       ],
@@ -43,7 +60,7 @@ describe('EnturService', () => {
     });
 
     expect(fetch).toHaveBeenCalledWith(
-      'https://api.entur.io/geocoder/v1/autocomplete?text=Jernbanetorget&size=5&lang=no',
+      'https://api.entur.io/geocoder/v3/autocomplete?q=Jernbanetorget&limit=5&lang=no',
       {
         headers: {
           'ET-Client-Name': 'test-client',
@@ -55,8 +72,15 @@ describe('EnturService', () => {
       {
         properties: {
           id: 'NSR:StopPlace:337',
-          label: 'Jernbanetorget',
+          label: 'Jernbanetorget, Oslo',
           category: ['onstreetBus', 'railStation'],
+        },
+      },
+      {
+        properties: {
+          id: 'OSM:TopographicPlace:545260792',
+          label: 'Jernbanetorget Kafé, Oslo',
+          category: ['restaurant'],
         },
       },
     ]);
