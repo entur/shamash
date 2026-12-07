@@ -50,6 +50,15 @@ describe('ResultListener', () => {
     expect(onResult).not.toHaveBeenCalled();
   });
 
+  it('sends a result that has __schema and other fields', () => {
+    const onResult = vi.fn();
+    render(<ResultListener onResult={onResult} />);
+
+    callback!(response({ data: { __schema: {}, trip: 1 } }));
+
+    expect(onResult).toHaveBeenCalledWith({ data: { __schema: {}, trip: 1 } });
+  });
+
   it('sends errors without data', () => {
     const onResult = vi.fn();
     render(<ResultListener onResult={onResult} />);
