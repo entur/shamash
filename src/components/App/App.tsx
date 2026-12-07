@@ -1,22 +1,24 @@
 import React, {
   Suspense,
   lazy,
-  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { GraphiQL } from 'graphiql';
-import { explorerPlugin } from '@graphiql/plugin-explorer';
 import {
   buildClientSchema,
   getIntrospectionQuery,
   GraphQLSchema,
+  type IntrospectionQuery,
 } from 'graphql';
 import queryString from 'query-string';
-import graphQLFetcher from '../../utils/graphQLFetcher';
-import restoreDefaultValues from '../../utils/restoreDefaultValues';
+import {
+  fetchResult,
+  graphQLTransport,
+  withResultListener,
+} from '../../utils/graphQLTransport';
 import getPreferredTheme from '../../utils/getPreferredTheme';
 import { createInMemoryStorage } from '../../utils/inMemoryStorage';
 import history from '../../utils/history';
@@ -25,7 +27,6 @@ import './custom.css';
 import findServiceName from '../../utils/findServiceName';
 
 import 'graphiql/style.css';
-import '@graphiql/plugin-explorer/style.css';
 
 import MapView from '../MapView';
 import MapPortal from './MapPortal';
@@ -72,8 +73,6 @@ export const App: React.FC<AppProps> = ({
 
   const serviceName = findServiceName(pathname, BASE_PATH);
 
-  // Stable array: GraphiQL resets the visible plugin whenever `plugins` changes identity
-  const plugins = useMemo(() => [explorerPlugin()], []);
   const graphiqlStorage = useMemo(() => createInMemoryStorage(), []);
   const [queryInitialized, setQueryInitialized] = useState(false);
 
@@ -118,24 +117,30 @@ export const App: React.FC<AppProps> = ({
     currentService = services.find((s) => s.id === serviceName);
   }
 
-  const fetcher = useMemo(() => {
+  const transport = useMemo(() => {
     if (!currentService) return null;
 
-    return graphQLFetcher(
+    return graphQLTransport(
       currentService.url,
       currentService.subscriptionsUrl,
       enturClientName
     );
   }, [currentService, enturClientName]);
 
+  // GraphiQL gets a transport that also shows each result on the map
+  const graphiqlTransport = useMemo(
+    () => transport && withResultListener(transport, setResponse),
+    [transport]
+  );
+
   useEffect(() => {
-    fetcher &&
-      fetcher({
-        query: getIntrospectionQuery(),
-      }).then((result) => {
-        setSchema(restoreDefaultValues(buildClientSchema(result.data)));
-      });
-  }, [fetcher]);
+    if (!transport) return;
+    fetchResult<IntrospectionQuery>(transport, getIntrospectionQuery()).then(
+      (result) => {
+        setSchema(buildClientSchema(result.data!));
+      }
+    );
+  }, [transport]);
 
   const handleServiceChange = (id: string) => {
     // For development with Vite, use simple relative paths
@@ -332,45 +337,7 @@ export const App: React.FC<AppProps> = ({
     setInitialQuery();
   }, [parameters.query, parameters.example, currentService, setParameters]);
 
-  const { variables, operationName } = parameters;
-
-  // Custom fetcher that handles subscription lifecycle
-  const customFetcher = useCallback(
-    (graphQLParams: any) => {
-      const result = fetcher(graphQLParams);
-
-      // Handle regular queries/mutations (promises)
-      if (result && typeof result.then === 'function') {
-        result.then((res) => setResponse(res));
-        return result;
-      }
-
-      // Handle subscriptions (observables)
-      if (result && typeof result.subscribe === 'function') {
-        return {
-          subscribe: (observer) => {
-            const subscription = result.subscribe({
-              next: (data) => {
-                setResponse(data); // Update response state with subscription data
-                observer.next(data);
-              },
-              error: (error) => {
-                observer.error(error);
-              },
-              complete: () => {
-                observer.complete();
-              },
-            });
-
-            return subscription;
-          },
-        };
-      }
-
-      return result;
-    },
-    [fetcher]
-  );
+  const { variables } = parameters;
 
   const exampleKeys = Object.keys(exampleQueries || {});
 
@@ -395,47 +362,26 @@ export const App: React.FC<AppProps> = ({
       />
       <div className="graphiql-wrapper">
         {queryInitialized ? (
-          /* GraphiQL 5 reads initialQuery/initialVariables once at mount (uncontrolled
+          /* GraphiQL reads initialQuery/initialVariables once at mount (uncontrolled
             store). Deep-links work because service/example/env changes hard-reload the
             page. NOTE: browser back/forward that changes ?query in place is NOT reflected
             in the editor without a remount. Do NOT add key={query} — query state changes
             on every keystroke and that would remount on each character. A correct fix keys
             on a stable navigation identity; deferred. */
           <GraphiQL
-            fetcher={customFetcher}
+            transport={graphiqlTransport}
             schema={schema}
-            plugins={plugins}
             storage={graphiqlStorage}
             forcedTheme={currentTheme === 'dark' ? 'dark' : 'light'}
             initialQuery={query}
             initialVariables={variables}
-            operationName={operationName}
             onEditQuery={(value) => editParameter('query', value)}
             onEditVariables={(value) => editParameter('variables', value)}
+            brand={currentService.name}
             onEditOperationName={(value) =>
               editParameter('operationName', value)
             }
-          >
-            <GraphiQL.Logo>
-              <img
-                alt="logo"
-                src={currentTheme === 'dark' ? whiteLogo : normalLogo}
-                className="logo"
-              />
-            </GraphiQL.Logo>
-            <GraphiQL.Footer>
-              <div className="label">
-                {currentService.name}:{' '}
-                <a
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  href={currentService.url}
-                >
-                  {currentService.url}
-                </a>
-              </div>
-            </GraphiQL.Footer>
-          </GraphiQL>
+          />
         ) : (
           <div className="graphiql-loading">Loading…</div>
         )}

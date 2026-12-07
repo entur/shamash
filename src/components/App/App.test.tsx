@@ -4,18 +4,10 @@ import { App } from './App';
 import { expect, test, describe, vi } from 'vitest';
 import { ConfigContext } from '../../config/ConfigContext';
 
-vi.mock('../../utils/graphQLFetcher', () => ({
-  default: vi.fn(() =>
-    vi.fn(() =>
-      Promise.resolve({
-        data: {},
-      })
-    )
-  ),
-}));
-
-vi.mock('../../utils/restoreDefaultValues', () => ({
-  default: vi.fn((schema) => schema),
+vi.mock('../../utils/graphQLTransport', () => ({
+  graphQLTransport: vi.fn(() => ({})),
+  withResultListener: vi.fn((transport) => transport),
+  fetchResult: vi.fn(() => Promise.resolve({ data: {} })),
 }));
 
 vi.mock('graphql', () => ({
@@ -24,26 +16,14 @@ vi.mock('graphql', () => ({
 }));
 
 vi.mock('graphiql', () => ({
-  GraphiQL: Object.assign(
-    (props: any) => (
-      <div data-testid="graphiql" data-initial-query={props.initialQuery}>
-        GraphiQL Mock
-      </div>
-    ),
-    {
-      Logo: ({ children }: any) => <div>{children}</div>,
-      Toolbar: ({ children }: any) => <div>{children}</div>,
-      Footer: ({ children }: any) => <div>{children}</div>,
-    }
+  GraphiQL: (props: any) => (
+    <div data-testid="graphiql" data-initial-query={props.initialQuery}>
+      GraphiQL Mock
+    </div>
   ),
 }));
 
-vi.mock('@graphiql/plugin-explorer', () => ({
-  explorerPlugin: () => ({}),
-}));
-
 vi.mock('graphiql/style.css', () => ({}));
-vi.mock('@graphiql/plugin-explorer/style.css', () => ({}));
 
 const mockConfig = {
   services: [
