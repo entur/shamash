@@ -115,8 +115,9 @@ export default defineConfig(({ mode }) => {
         'react-map-gl/maplibre',
         'buffer',
         'process',
-        // Deps of the monaco-graphql worker, which the dep scanner can't see;
-        // without these the worker fails to load in dev
+        // The monaco-graphql worker imports these to format queries. The dep
+        // scanner can't see them. The graphql parser is UMD and must be
+        // pre-bundled, or Prettify fails silently in dev.
         'prettier/standalone',
         'prettier/parser-graphql',
       ],

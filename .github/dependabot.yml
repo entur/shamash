@@ -83,6 +83,12 @@ updates:
     cooldown:
       default-days: 4
       exclude: ['@entur/*']
+    ignore:
+      # monaco-graphql 2 needs monaco-editor <0.58. .npmrc sets
+      # legacy-peer-deps, so npm does not warn. Remove when monaco-graphql
+      # allows 0.58.
+      - dependency-name: 'monaco-editor'
+        versions: ['>=0.58.0']
     commit-message:
       prefix: 'chore'
       include: 'scope'

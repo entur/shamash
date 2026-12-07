@@ -1,9 +1,4 @@
-import {
-  createTransport,
-  type Transport,
-  type TransportResponse,
-} from '@graphiql/toolkit';
-import type { ExecutionResult } from 'graphql';
+import { createTransport, type Transport } from '@graphiql/toolkit';
 import { createClient } from 'graphql-ws';
 import { v4 as uuid } from 'uuid';
 
@@ -25,7 +20,6 @@ export const graphQLTransport = (
     fetch: fetchWithCorrelationId,
     // Skip the OPTIONS probe and multipart responses. The Entur APIs use
     // plain JSON over POST.
-    method: 'POST',
     supportedMethods: ['POST'],
     enableIncrementalDelivery: false,
     subscriptionClient: subscriptionsUrl
@@ -40,63 +34,3 @@ export const graphQLTransport = (
         })
       : undefined,
   });
-
-type Body = TransportResponse['body'];
-
-const tapIterable = (
-  source: AsyncIterable<TransportResponse>,
-  onBody: (body: Body) => void
-): AsyncIterableIterator<TransportResponse> => {
-  const iterator = source[Symbol.asyncIterator]();
-  return {
-    async next() {
-      const result = await iterator.next();
-      if (!result.done) onBody(result.value.body);
-      return result;
-    },
-    // Forward return() at once, so a stopped subscription closes without
-    // waiting for its next event.
-    return(value?: unknown) {
-      return iterator.return?.(value) ?? Promise.resolve({ done: true, value });
-    },
-    [Symbol.asyncIterator]() {
-      return this;
-    },
-  };
-};
-
-// Calls onBody with each result that GraphiQL receives.
-export const withResultListener = (
-  transport: Transport,
-  onBody: (body: Body) => void
-): Transport => {
-  const send: Transport['send'] = (request) => {
-    const result = transport.send(request);
-    if (Symbol.asyncIterator in result) return tapIterable(result, onBody);
-    return result.then((response) => {
-      onBody(response.body);
-      return response;
-    });
-  };
-  // Copy the descriptors, not the values, so the getters for method and
-  // supportedMethods stay live. GraphiQL spreads the transport, so the
-  // properties must be own properties.
-  return Object.defineProperties(
-    {},
-    {
-      ...Object.getOwnPropertyDescriptors(transport),
-      send: { value: send, enumerable: true },
-    }
-  ) as Transport;
-};
-
-export const fetchResult = async <TData>(
-  transport: Transport,
-  query: string
-): Promise<ExecutionResult<TData>> => {
-  const response = await transport.send({ query });
-  if (Symbol.asyncIterator in response) {
-    throw new Error('Expected a single response');
-  }
-  return response.body as ExecutionResult<TData>;
-};

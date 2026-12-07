@@ -1,139 +1,111 @@
 import type { Transport, TransportResponse } from '@graphiql/toolkit';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { graphQLTransport, withResultListener } from './graphQLTransport';
+import { createClient } from 'graphql-ws';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { graphQLTransport } from './graphQLTransport';
 
-const response = (data: unknown): TransportResponse => ({
-  ok: true,
-  body: { data } as TransportResponse['body'],
-  timing: { totalMs: 0 },
-  size: {},
-});
+vi.mock('graphql-ws', () => ({ createClient: vi.fn() }));
 
-const fakeTransport = (
-  send: Transport['send']
-): Transport & { setMethod: () => void } => ({
-  url: 'https://example.com/graphql',
-  method: 'POST',
-  supportedMethods: ['POST'],
-  send,
-  setMethod: vi.fn(),
-});
+const url = 'https://example.com/graphql';
+const subscriptionsUrl = 'wss://example.com/subscriptions';
+
+type SendResult = ReturnType<Transport['send']>;
+
+const single = (result: SendResult) => {
+  if (Symbol.asyncIterator in result) throw new Error('Expected a Promise');
+  return result;
+};
+
+const stream = (result: SendResult) => {
+  if (!(Symbol.asyncIterator in result)) {
+    throw new Error('Expected an AsyncIterable');
+  }
+  return result;
+};
+
+const jsonResponse = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
 
 describe('graphQLTransport', () => {
+  const fetchMock = vi.fn<typeof fetch>();
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.mocked(createClient).mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('sends the client name and a new correlation id with each request', async () => {
-    const fetchMock = vi.fn<typeof fetch>(
-      async () =>
-        new Response(JSON.stringify({ data: { ok: true } }), {
-          headers: { 'content-type': 'application/json' },
-        })
-    );
-    vi.stubGlobal('fetch', fetchMock);
+  it('sends queries as POST with the client name and a new correlation id', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse({ data: {} }));
+    const transport = graphQLTransport(url, undefined, 'test-client');
 
-    const transport = graphQLTransport(
-      'https://example.com/graphql',
-      undefined,
-      'test-client'
-    );
-    await transport.send({ query: '{ a }' });
-    await transport.send({ query: '{ b }' });
+    await single(transport.send({ query: '{ a }' }));
+    await single(transport.send({ query: '{ b }' }));
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
     const inits = fetchMock.mock.calls.map(([, init]) => init);
     const headers = inits.map((init) => new Headers(init?.headers));
+    expect(inits).toMatchObject([{ method: 'POST' }, { method: 'POST' }]);
     expect(headers[0].get('ET-Client-Name')).toBe('test-client');
     expect(headers[0].get('X-Correlation-Id')).toBeTruthy();
     expect(headers[0].get('X-Correlation-Id')).not.toBe(
       headers[1].get('X-Correlation-Id')
     );
-    expect(inits).toMatchObject([{ method: 'POST' }, { method: 'POST' }]);
   });
-});
 
-describe('withResultListener', () => {
-  it('reports the body of a single response', async () => {
-    const onBody = vi.fn();
-    const transport = withResultListener(
-      fakeTransport(() => Promise.resolve(response(1))),
-      onBody
+  it('returns the response body', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ data: { a: 1 } }));
+    const transport = graphQLTransport(url, undefined, 'test-client');
+
+    const response = await single(transport.send({ query: '{ a }' }));
+
+    expect(response.body).toEqual({ data: { a: 1 } });
+  });
+
+  it('returns GraphQL errors from a failed request', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ errors: [{ message: 'boom' }] }, 500)
     );
+    const transport = graphQLTransport(url, undefined, 'test-client');
 
-    await transport.send({ query: '{ a }' });
+    const response = await single(transport.send({ query: '{ a }' }));
 
-    expect(onBody).toHaveBeenCalledWith({ data: 1 });
+    expect(response.ok).toBe(false);
+    expect(response.body).toEqual({ errors: [{ message: 'boom' }] });
   });
 
-  it('reports each subscription event', async () => {
-    const onBody = vi.fn();
+  it('streams subscriptions over graphql-ws with the client name', async () => {
     async function* events() {
-      yield response(1);
-      yield response(2);
+      yield { data: { v: 1 } };
+      yield { data: { v: 2 } };
     }
-    const transport = withResultListener(
-      fakeTransport(() => events()),
-      onBody
-    );
+    vi.mocked(createClient).mockReturnValue({
+      iterate: () => events(),
+    } as unknown as ReturnType<typeof createClient>);
+    const transport = graphQLTransport(url, subscriptionsUrl, 'test-client');
 
-    const received = [];
-    for await (const event of transport.send({
-      query: 'subscription { a }',
-    }) as AsyncIterable<TransportResponse>) {
-      received.push(event.body);
+    const bodies: TransportResponse['body'][] = [];
+    for await (const event of stream(
+      transport.send({ query: 'subscription { v }' })
+    )) {
+      bodies.push(event.body);
     }
 
-    expect(received).toEqual([{ data: 1 }, { data: 2 }]);
-    expect(onBody.mock.calls).toEqual([[{ data: 1 }], [{ data: 2 }]]);
-  });
-
-  it('stops the subscription while it waits for an event', async () => {
-    const stop = vi.fn(async () => ({ done: true as const, value: undefined }));
-    const source: AsyncIterableIterator<TransportResponse> = {
-      next: () => new Promise(() => {}),
-      return: stop,
-      [Symbol.asyncIterator]() {
-        return this;
+    expect(createClient).toHaveBeenCalledWith({
+      url: subscriptionsUrl,
+      connectionParams: {
+        headers: expect.objectContaining({ 'ET-Client-Name': 'test-client' }),
       },
-    };
-    const transport = withResultListener(
-      fakeTransport(() => source),
-      vi.fn()
-    );
-
-    const iterator = (
-      transport.send({
-        query: 'subscription { a }',
-      }) as AsyncIterable<TransportResponse>
-    )[Symbol.asyncIterator]();
-    void iterator.next();
-    await iterator.return?.();
-
-    expect(stop).toHaveBeenCalled();
+    });
+    expect(bodies).toEqual([{ data: { v: 1 } }, { data: { v: 2 } }]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('keeps the other transport members', () => {
-    const base = fakeTransport(() => Promise.resolve(response(1)));
-    // GraphiQL spreads the transport, which copies only own properties.
-    const transport = { ...withResultListener(base, vi.fn()) };
+  it('has no subscription client without a subscriptions URL', () => {
+    graphQLTransport(url, undefined, 'test-client');
 
-    expect(transport.url).toBe(base.url);
-    expect(transport.method).toBe('POST');
-    expect(transport.supportedMethods).toEqual(['POST']);
-    expect(transport.setMethod).toBe(base.setMethod);
-  });
-
-  it('keeps the getters live', () => {
-    let method: Transport['method'] = 'POST';
-    const base = {
-      ...fakeTransport(() => Promise.resolve(response(1))),
-      get method() {
-        return method;
-      },
-    };
-    const transport = withResultListener(base, vi.fn());
-
-    method = 'GET';
-
-    expect(transport.method).toBe('GET');
+    expect(createClient).not.toHaveBeenCalled();
   });
 });

@@ -6,19 +6,9 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { GraphiQL } from 'graphiql';
-import {
-  buildClientSchema,
-  getIntrospectionQuery,
-  GraphQLSchema,
-  type IntrospectionQuery,
-} from 'graphql';
+import { COLLECTIONS_PLUGIN, DEFAULT_PLUGINS, GraphiQL } from 'graphiql';
 import queryString from 'query-string';
-import {
-  fetchResult,
-  graphQLTransport,
-  withResultListener,
-} from '../../utils/graphQLTransport';
+import { graphQLTransport } from '../../utils/graphQLTransport';
 import getPreferredTheme from '../../utils/getPreferredTheme';
 import { createInMemoryStorage } from '../../utils/inMemoryStorage';
 import history from '../../utils/history';
@@ -30,6 +20,8 @@ import 'graphiql/style.css';
 
 import MapView from '../MapView';
 import MapPortal from './MapPortal';
+import { ResultListener } from './ResultListener';
+import { InitialOperation } from './InitialOperation';
 import AppToolbar from './AppToolbar';
 
 import whiteLogo from '../../static/images/entur-white.png';
@@ -45,6 +37,12 @@ import {
 
 const BASE_PATH = process.env.PUBLIC_URL || '';
 const DEFAULT_SERVICE_ID = 'journey-planner-v3';
+
+// Collections saves to localStorage and shares it across services. The app
+// keeps GraphiQL state in memory, so that a URL always loads what it says.
+const PLUGINS = DEFAULT_PLUGINS.filter(
+  (plugin) => plugin !== COLLECTIONS_PLUGIN
+);
 
 interface AppProps {
   pathname: string;
@@ -62,7 +60,6 @@ export const App: React.FC<AppProps> = ({
 }) => {
   const { services, enturClientName } = useConfig();
   const [showGeocoderModal, setShowGeocoderModal] = useState<boolean>(false);
-  const [schema, setSchema] = useState<GraphQLSchema | undefined>();
   const [showMap, setShowMap] = useState<boolean>(false);
   const [response, setResponse] = useState<any>();
   const [currentTheme, setCurrentTheme] = useState<string>(getPreferredTheme());
@@ -127,21 +124,6 @@ export const App: React.FC<AppProps> = ({
     );
   }, [currentService, enturClientName]);
 
-  // GraphiQL gets a transport that also shows each result on the map
-  const graphiqlTransport = useMemo(
-    () => transport && withResultListener(transport, setResponse),
-    [transport]
-  );
-
-  useEffect(() => {
-    if (!transport) return;
-    fetchResult<IntrospectionQuery>(transport, getIntrospectionQuery()).then(
-      (result) => {
-        setSchema(buildClientSchema(result.data!));
-      }
-    );
-  }, [transport]);
-
   const handleServiceChange = (id: string) => {
     // For development with Vite, use simple relative paths
     // For production, handle base path correctly
@@ -153,6 +135,8 @@ export const App: React.FC<AppProps> = ({
 
   const editParameter = (key: string, value: any) => {
     setParameters((prevParameters: Record<string, any>) => {
+      if (prevParameters[key] === value) return prevParameters;
+
       const newParameters = {
         ...prevParameters,
         [key]: value,
@@ -337,11 +321,11 @@ export const App: React.FC<AppProps> = ({
     setInitialQuery();
   }, [parameters.query, parameters.example, currentService, setParameters]);
 
-  const { variables } = parameters;
+  const { variables, operationName } = parameters;
 
   const exampleKeys = Object.keys(exampleQueries || {});
 
-  if (currentService == null) {
+  if (currentService == null || transport == null) {
     return <NotFound />;
   }
 
@@ -365,23 +349,30 @@ export const App: React.FC<AppProps> = ({
           /* GraphiQL reads initialQuery/initialVariables once at mount (uncontrolled
             store). Deep-links work because service/example/env changes hard-reload the
             page. NOTE: browser back/forward that changes ?query in place is NOT reflected
-            in the editor without a remount. Do NOT add key={query} — query state changes
+            in the editor without a remount. Do NOT add key={query}. Query state changes
             on every keystroke and that would remount on each character. A correct fix keys
             on a stable navigation identity; deferred. */
           <GraphiQL
-            transport={graphiqlTransport}
-            schema={schema}
+            transport={transport}
+            plugins={PLUGINS}
             storage={graphiqlStorage}
+            brand={currentService.name}
             forcedTheme={currentTheme === 'dark' ? 'dark' : 'light'}
             initialQuery={query}
             initialVariables={variables}
             onEditQuery={(value) => editParameter('query', value)}
             onEditVariables={(value) => editParameter('variables', value)}
-            brand={currentService.name}
             onEditOperationName={(value) =>
               editParameter('operationName', value)
             }
-          />
+          >
+            <ResultListener onResult={setResponse} />
+            <InitialOperation
+              name={
+                typeof operationName === 'string' ? operationName : undefined
+              }
+            />
+          </GraphiQL>
         ) : (
           <div className="graphiql-loading">Loading…</div>
         )}
