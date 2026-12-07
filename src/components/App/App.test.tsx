@@ -1,49 +1,39 @@
 import React from 'react';
 import { render, waitFor } from '@testing-library/react';
 import { App } from './App';
+import { graphQLTransport } from '../../utils/graphQLTransport';
+import { ResultListener } from './ResultListener';
+import { InitialOperation } from './InitialOperation';
 import { expect, test, describe, vi } from 'vitest';
 import { ConfigContext } from '../../config/ConfigContext';
 
-vi.mock('../../utils/graphQLFetcher', () => ({
-  default: vi.fn(() =>
-    vi.fn(() =>
-      Promise.resolve({
-        data: {},
-      })
-    )
-  ),
+const transport = { url: 'https://api.example.com/graphql' };
+let graphiqlProps: any;
+
+vi.mock('../../utils/graphQLTransport', () => ({
+  graphQLTransport: vi.fn(() => transport),
 }));
 
-vi.mock('../../utils/restoreDefaultValues', () => ({
-  default: vi.fn((schema) => schema),
-}));
+vi.mock('./ResultListener', () => ({ ResultListener: () => null }));
+vi.mock('./InitialOperation', () => ({ InitialOperation: () => null }));
 
-vi.mock('graphql', () => ({
-  buildClientSchema: vi.fn(() => ({})),
-  getIntrospectionQuery: vi.fn(() => 'mock query'),
-}));
-
-vi.mock('graphiql', () => ({
-  GraphiQL: Object.assign(
-    (props: any) => (
-      <div data-testid="graphiql" data-initial-query={props.initialQuery}>
-        GraphiQL Mock
-      </div>
-    ),
-    {
-      Logo: ({ children }: any) => <div>{children}</div>,
-      Toolbar: ({ children }: any) => <div>{children}</div>,
-      Footer: ({ children }: any) => <div>{children}</div>,
-    }
-  ),
-}));
-
-vi.mock('@graphiql/plugin-explorer', () => ({
-  explorerPlugin: () => ({}),
-}));
+vi.mock('graphiql', () => {
+  const collections = { title: 'Collections' };
+  return {
+    DEFAULT_PLUGINS: [{ title: 'History' }, collections],
+    COLLECTIONS_PLUGIN: collections,
+    GraphiQL: (props: any) => {
+      graphiqlProps = props;
+      return (
+        <div data-testid="graphiql" data-initial-query={props.initialQuery}>
+          GraphiQL Mock
+        </div>
+      );
+    },
+  };
+});
 
 vi.mock('graphiql/style.css', () => ({}));
-vi.mock('@graphiql/plugin-explorer/style.css', () => ({}));
 
 const mockConfig = {
   services: [
@@ -134,5 +124,58 @@ describe('App', () => {
     );
     const node = await findByTestId('graphiql');
     expect(node.dataset.initialQuery).toBe('query Deep { foo }');
+  });
+
+  test('wires the transport, plugins and helpers into GraphiQL', async () => {
+    const setParameters = vi.fn();
+    const { findByTestId } = render(
+      <ConfigContext.Provider value={mockConfig}>
+        <App
+          pathname="/journey-planner-v3"
+          parameters={{
+            query: 'query A { a } query B { b }',
+            operationName: 'B',
+          }}
+          setParameters={setParameters}
+        />
+      </ConfigContext.Provider>
+    );
+    await findByTestId('graphiql');
+
+    expect(graphQLTransport).toHaveBeenCalledWith(
+      'https://api.example.com/graphql',
+      undefined,
+      'test-client'
+    );
+    expect(graphiqlProps.transport).toBe(transport);
+    expect(graphiqlProps.schema).toBeUndefined();
+    expect(graphiqlProps.brand).toBe('JourneyPlanner');
+    expect(graphiqlProps.plugins).toEqual([{ title: 'History' }]);
+
+    const children = React.Children.toArray(graphiqlProps.children) as any[];
+    const listener = children.find((child) => child.type === ResultListener);
+    const initial = children.find((child) => child.type === InitialOperation);
+    expect(listener.props.onResult).toEqual(expect.any(Function));
+    expect(initial.props.name).toBe('B');
+  });
+
+  test('does not rewrite the URL when the operation name is unchanged', async () => {
+    const setParameters = vi.fn();
+    const { findByTestId } = render(
+      <ConfigContext.Provider value={mockConfig}>
+        <App
+          pathname="/journey-planner-v3"
+          parameters={{ query: '{ a }', operationName: 'B' }}
+          setParameters={setParameters}
+        />
+      </ConfigContext.Provider>
+    );
+    await findByTestId('graphiql');
+
+    graphiqlProps.onEditOperationName('B');
+    const update = setParameters.mock.lastCall![0];
+    const previous = { query: '{ a }', operationName: 'B' };
+
+    expect(update(previous)).toBe(previous);
   });
 });

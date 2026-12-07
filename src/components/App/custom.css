@@ -17,18 +17,6 @@ body {
   overflow: hidden;
 }
 
-.label {
-  float: right;
-  margin: 10px;
-  color: #2e6c8b;
-  font-weight: 600;
-}
-
-.logo {
-  height: 20px;
-  width: auto;
-}
-
 .App {
   display: flex;
   flex-direction: column;

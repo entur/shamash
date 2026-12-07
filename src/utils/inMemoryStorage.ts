@@ -1,6 +1,7 @@
 // A Storage implementation that never persists. Used for GraphiQL so a URL
 // deep-link (query/variables/operationName) is always authoritative and is never
-// overridden by a previous session's saved editor state.
+// overridden by a previous session's saved editor state. GraphiQL still saves
+// its settings (theme, density, font size) to localStorage.
 export function createInMemoryStorage(): Storage {
   const map = new Map<string, string>();
   return {
