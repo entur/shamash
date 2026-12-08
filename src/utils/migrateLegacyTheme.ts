@@ -1,7 +1,7 @@
 import { SETTINGS_STORAGE_KEY } from '@graphiql/react';
 
 const LEGACY_THEME_KEY = 'theme';
-const LEGACY_THEMES = ['light', 'dark'];
+const LEGACY_THEMES = new Set(['light', 'dark']);
 
 /**
  * The theme used to be picked in Shamash's own toolbar and saved under `theme`.
@@ -15,7 +15,7 @@ export function migrateLegacyTheme(storage?: Storage) {
     // Reading window.localStorage itself throws when site data is blocked
     const store = storage ?? window.localStorage;
     const legacy = store.getItem(LEGACY_THEME_KEY);
-    if (legacy === null || !LEGACY_THEMES.includes(legacy)) return;
+    if (legacy === null || !LEGACY_THEMES.has(legacy)) return;
 
     if (store.getItem(SETTINGS_STORAGE_KEY) === null) {
       store.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ theme: legacy }));

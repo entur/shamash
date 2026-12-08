@@ -23,6 +23,7 @@
 }
 
 .empty {
+  display: block;
   margin: 0;
   padding-block: var(--px-12);
   color: oklch(var(--fg-subtle));

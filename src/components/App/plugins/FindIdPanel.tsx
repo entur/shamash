@@ -110,14 +110,14 @@ const FindIdPanel = () => {
           autoFocus
         />
       </div>
-      <p className={styles.empty} role="status">
+      <output className={styles.empty}>
         {search.status === 'searching' && 'Searching…'}
         {search.status === 'done' &&
           results.length === 0 &&
           `No matches for “${search.query}”.`}
         {search.status === 'failed' &&
           "Couldn't reach the geocoder. Check your connection and try again."}
-      </p>
+      </output>
       <ul className={styles.list}>
         {results.map(({ properties: { id, label, category } }) => (
           <li key={id}>

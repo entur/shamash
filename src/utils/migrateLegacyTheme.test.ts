@@ -51,6 +51,6 @@ describe('migrateLegacyTheme', () => {
 
     migrateLegacyTheme(storage);
 
-    expect(storage.length).toBe(0);
+    expect(storage).toHaveLength(0);
   });
 });
