@@ -1,0 +1,104 @@
+/* Side panels for the app's own GraphiQL plugins, styled with GraphiQL's tokens
+   so they match the built-in History and Docs panels. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--px-4) 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.empty {
+  margin: 0;
+  padding-block: var(--px-12);
+  color: oklch(var(--fg-subtle));
+  font-size: var(--font-size-small);
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  padding: var(--px-24);
+}
+
+/* `a.example` outranks GraphiQL's `.graphiql-container a` link colour */
+a.example,
+.result {
+  display: block;
+  width: 100%;
+  margin: 0 calc(-1 * var(--px-8));
+  padding: var(--px-6) var(--px-8);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-mono);
+  color: oklch(var(--fg-default));
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: content-box;
+}
+
+a.example:hover,
+.result:hover {
+  background: oklch(var(--bg-subtle));
+  color: oklch(var(--fg-strong));
+}
+
+a.example:focus-visible,
+.result:focus-visible {
+  outline: 2px solid oklch(var(--accent-blue));
+  outline-offset: -2px;
+}
+
+a.example[aria-current='page'] {
+  background: oklch(var(--bg-overlay));
+  color: oklch(var(--fg-strong));
+}
+
+.search {
+  padding-block: var(--px-12) var(--px-4);
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-family);
+  border-bottom: 1px solid oklch(var(--border-default));
+  border-radius: 0;
+}
+
+.resultLabel {
+  color: oklch(var(--fg-strong));
+  font-size: var(--font-size-body);
+}
+
+.resultId {
+  color: oklch(var(--accent-blue));
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-mono);
+}
+
+.resultMeta {
+  color: oklch(var(--fg-subtle));
+  font-size: var(--font-size-small);
+}
+
+.map {
+  flex: 1;
+  min-height: 0;
+  margin: var(--px-12) calc(-1 * var(--px-16)) 0;
+  position: relative;
+}

@@ -4,6 +4,9 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './components/App';
 import * as serviceWorker from './serviceWorker';
+import { migrateLegacyTheme } from './utils/migrateLegacyTheme';
+
+migrateLegacyTheme();
 
 const container = document.getElementById('root') as HTMLElement;
 const root = createRoot(container);

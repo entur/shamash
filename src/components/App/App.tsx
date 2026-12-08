@@ -1,31 +1,25 @@
-import React, {
-  Suspense,
-  lazy,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { COLLECTIONS_PLUGIN, DEFAULT_PLUGINS, GraphiQL } from 'graphiql';
 import queryString from 'query-string';
 import { graphQLTransport } from '../../utils/graphQLTransport';
-import getPreferredTheme from '../../utils/getPreferredTheme';
 import { createInMemoryStorage } from '../../utils/inMemoryStorage';
 import history from '../../utils/history';
-const GeocoderModal = lazy(() => import('../GeocoderModal'));
 import './custom.css';
 import findServiceName from '../../utils/findServiceName';
 
 import 'graphiql/style.css';
 
-import MapView from '../MapView';
-import MapPortal from './MapPortal';
 import { ResultListener } from './ResultListener';
 import { InitialOperation } from './InitialOperation';
-import AppToolbar from './AppToolbar';
-
-import whiteLogo from '../../static/images/entur-white.png';
-import normalLogo from '../../static/images/entur.png';
+import EnturBrand from './EnturBrand';
+import { EXAMPLES_PLUGIN, FIND_ID_PLUGIN, MAP_PLUGIN } from './plugins';
+import { AppPluginContext } from './plugins/AppPluginContext';
+import { getEnvironment } from '../../config/getEnvironment';
+import {
+  environmentUrl,
+  isLocalhost,
+  type Environment,
+} from '../../config/environmentHosts';
 
 import { NotFound } from './404';
 
@@ -40,9 +34,18 @@ const DEFAULT_SERVICE_ID = 'journey-planner-v3';
 
 // Collections saves to localStorage and shares it across services. The app
 // keeps GraphiQL state in memory, so that a URL always loads what it says.
-const PLUGINS = DEFAULT_PLUGINS.filter(
-  (plugin) => plugin !== COLLECTIONS_PLUGIN
-);
+const PLUGINS = [
+  ...DEFAULT_PLUGINS.filter((plugin) => plugin !== COLLECTIONS_PLUGIN),
+  EXAMPLES_PLUGIN,
+  MAP_PLUGIN,
+  FIND_ID_PLUGIN,
+];
+
+const exampleHref = (serviceId: string, exampleKey: string) => {
+  const basePath = import.meta.env.BASE_URL || '/';
+  const path = basePath === '/' ? `/${serviceId}` : `${basePath}${serviceId}`;
+  return `${path}?example=${encodeURIComponent(exampleKey)}`;
+};
 
 interface AppProps {
   pathname: string;
@@ -59,10 +62,7 @@ export const App: React.FC<AppProps> = ({
   setParameters,
 }) => {
   const { services, enturClientName } = useConfig();
-  const [showGeocoderModal, setShowGeocoderModal] = useState<boolean>(false);
-  const [showMap, setShowMap] = useState<boolean>(false);
   const [response, setResponse] = useState<any>();
-  const [currentTheme, setCurrentTheme] = useState<string>(getPreferredTheme());
   const [query, setQuery] = useState('');
   const hasInitializedQuery = useRef(false);
   const loadedExampleQuery = useRef<string | null>(null);
@@ -72,19 +72,6 @@ export const App: React.FC<AppProps> = ({
 
   const graphiqlStorage = useMemo(() => createInMemoryStorage(), []);
   const [queryInitialized, setQueryInitialized] = useState(false);
-
-  // Load dark theme CSS once and toggle with body class
-  useEffect(() => {
-    // Import dark theme CSS once on component mount
-    import('../../darktheme.css');
-
-    // Apply or remove dark theme class based on current theme
-    if (currentTheme === 'dark') {
-      document.body.classList.add('dark-theme');
-    } else {
-      document.body.classList.remove('dark-theme');
-    }
-  }, [currentTheme]);
 
   // Redirect to default service if no service is specified or if at root
   useEffect(() => {
@@ -169,31 +156,9 @@ export const App: React.FC<AppProps> = ({
     });
   };
 
-  const handleEnvironmentChange = (env: string) => {
-    if (window.location.host.includes('localhost')) {
-      return;
-    }
-
-    if (env === 'dev') {
-      redirectHost('api.dev.entur.io');
-    } else if (env === 'staging') {
-      redirectHost('api.staging.entur.io');
-    } else if (env === 'prod') {
-      redirectHost('api.entur.io');
-    }
-  };
-
-  const redirectHost = (host: string) => {
-    window.location.href = `${window.location.protocol}//${host}${window.location.pathname}${window.location.search}`;
-  };
-
-  const handleThemeChange = (theme: string) => {
-    window.localStorage.setItem('theme', theme);
-    setCurrentTheme(theme);
-  };
-
-  const toggleMap = () => {
-    setShowMap((prev) => !prev);
+  const handleEnvironmentChange = (env: Environment) => {
+    const url = environmentUrl(env, window.location);
+    if (url) window.location.href = url;
   };
 
   const [exampleQueries, setExampleQueries] = useState({});
@@ -221,20 +186,11 @@ export const App: React.FC<AppProps> = ({
     loadExampleQueries();
   }, [currentService]);
 
-  const handleExampleSelect = (exampleKey: string) => {
-    // Navigate to short URL for the example
-    const basePath = import.meta.env.BASE_URL || '/';
-    const serviceId = currentService?.id || DEFAULT_SERVICE_ID;
-    const url =
-      basePath === '/'
-        ? `/${serviceId}?example=${exampleKey}`
-        : `${basePath}${serviceId}?example=${exampleKey}`;
-    window.location.href = url;
-  };
-
-  const searchForId = () => {
-    setShowGeocoderModal(!showGeocoderModal);
-  };
+  // Opening an example reloads the page, so keep the Examples panel open
+  // afterwards. Read once: GraphiQL re-applies it whenever it changes.
+  const [initialVisiblePlugin] = useState(() =>
+    parameters.example ? EXAMPLES_PLUGIN : undefined
+  );
 
   useEffect(() => {
     const setInitialQuery = async () => {
@@ -329,21 +285,16 @@ export const App: React.FC<AppProps> = ({
     return <NotFound />;
   }
 
+  const pluginContext = {
+    response,
+    exampleKeys,
+    currentExample:
+      typeof parameters.example === 'string' ? parameters.example : undefined,
+    exampleHref: (key: string) => exampleHref(currentService.id, key),
+  };
+
   return (
     <div className="App">
-      <AppToolbar
-        logoSrc={currentTheme === 'dark' ? whiteLogo : normalLogo}
-        services={services}
-        currentServiceId={currentService.id}
-        onServiceChange={handleServiceChange}
-        onEnvironmentChange={handleEnvironmentChange}
-        exampleKeys={exampleKeys}
-        onExampleSelect={handleExampleSelect}
-        onToggleMap={toggleMap}
-        onSearchForId={searchForId}
-        currentTheme={currentTheme}
-        onThemeChange={handleThemeChange}
-      />
       <div className="graphiql-wrapper">
         {queryInitialized ? (
           /* GraphiQL reads initialQuery/initialVariables once at mount (uncontrolled
@@ -352,47 +303,42 @@ export const App: React.FC<AppProps> = ({
             in the editor without a remount. Do NOT add key={query}. Query state changes
             on every keystroke and that would remount on each character. A correct fix keys
             on a stable navigation identity; deferred. */
-          <GraphiQL
-            transport={transport}
-            plugins={PLUGINS}
-            storage={graphiqlStorage}
-            brand={currentService.name}
-            forcedTheme={currentTheme === 'dark' ? 'dark' : 'light'}
-            initialQuery={query}
-            initialVariables={variables}
-            onEditQuery={(value) => editParameter('query', value)}
-            onEditVariables={(value) => editParameter('variables', value)}
-            onEditOperationName={(value) =>
-              editParameter('operationName', value)
-            }
-          >
-            <ResultListener onResult={setResponse} />
-            <InitialOperation
-              name={
-                typeof operationName === 'string' ? operationName : undefined
+          <AppPluginContext.Provider value={pluginContext}>
+            <GraphiQL
+              transport={transport}
+              plugins={PLUGINS}
+              visiblePlugin={initialVisiblePlugin}
+              storage={graphiqlStorage}
+              brand={
+                <EnturBrand
+                  services={services}
+                  currentServiceId={currentService.id}
+                  onServiceChange={handleServiceChange}
+                  environment={getEnvironment()}
+                  isLocal={isLocalhost(window.location)}
+                  onEnvironmentChange={handleEnvironmentChange}
+                />
               }
-            />
-          </GraphiQL>
+              initialQuery={query}
+              initialVariables={variables}
+              onEditQuery={(value) => editParameter('query', value)}
+              onEditVariables={(value) => editParameter('variables', value)}
+              onEditOperationName={(value) =>
+                editParameter('operationName', value)
+              }
+            >
+              <ResultListener onResult={setResponse} />
+              <InitialOperation
+                name={
+                  typeof operationName === 'string' ? operationName : undefined
+                }
+              />
+            </GraphiQL>
+          </AppPluginContext.Provider>
         ) : (
           <div className="graphiql-loading">Loading…</div>
         )}
-        <div id="map-portal-root" />
       </div>
-      {showGeocoderModal ? (
-        <Suspense fallback={<div>Loading...</div>}>
-          <GeocoderModal onDismiss={() => setShowGeocoderModal(false)} />
-        </Suspense>
-      ) : null}
-      <MapPortal show={showMap} onClose={() => setShowMap(false)}>
-        {response ? (
-          <MapView response={response} />
-        ) : (
-          <p>
-            No map data available. Run a query that returns geographic data to
-            see the map.
-          </p>
-        )}
-      </MapPortal>
     </div>
   );
 };

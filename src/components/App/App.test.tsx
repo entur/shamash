@@ -6,6 +6,8 @@ import { ResultListener } from './ResultListener';
 import { InitialOperation } from './InitialOperation';
 import { expect, test, describe, vi } from 'vitest';
 import { ConfigContext } from '../../config/ConfigContext';
+import EnturBrand from './EnturBrand';
+import { EXAMPLES_PLUGIN, FIND_ID_PLUGIN, MAP_PLUGIN } from './plugins';
 
 const transport = { url: 'https://api.example.com/graphql' };
 let graphiqlProps: any;
@@ -149,14 +151,40 @@ describe('App', () => {
     );
     expect(graphiqlProps.transport).toBe(transport);
     expect(graphiqlProps.schema).toBeUndefined();
-    expect(graphiqlProps.brand).toBe('JourneyPlanner');
-    expect(graphiqlProps.plugins).toEqual([{ title: 'History' }]);
+    expect(graphiqlProps.brand.type).toBe(EnturBrand);
+    expect(graphiqlProps.brand.props).toMatchObject({
+      currentServiceId: 'journey-planner-v3',
+      environment: 'dev',
+      isLocal: true,
+    });
+    expect(graphiqlProps.plugins).toEqual([
+      { title: 'History' },
+      EXAMPLES_PLUGIN,
+      MAP_PLUGIN,
+      FIND_ID_PLUGIN,
+    ]);
+    expect(graphiqlProps.visiblePlugin).toBeUndefined();
 
     const children = React.Children.toArray(graphiqlProps.children) as any[];
     const listener = children.find((child) => child.type === ResultListener);
     const initial = children.find((child) => child.type === InitialOperation);
     expect(listener.props.onResult).toEqual(expect.any(Function));
     expect(initial.props.name).toBe('B');
+  });
+
+  test('opens the Examples panel when the page was opened from an example', async () => {
+    const { findByTestId } = render(
+      <ConfigContext.Provider value={mockConfig}>
+        <App
+          pathname="/journey-planner-v3"
+          parameters={{ query: '{ a }', example: 'tripQuery' }}
+          setParameters={vi.fn()}
+        />
+      </ConfigContext.Provider>
+    );
+    await findByTestId('graphiql');
+
+    expect(graphiqlProps.visiblePlugin).toBe(EXAMPLES_PLUGIN);
   });
 
   test('does not rewrite the URL when the operation name is unchanged', async () => {

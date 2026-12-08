@@ -1,0 +1,96 @@
+/* Sits inside GraphiQL's top bar, so it uses GraphiQL's own design tokens. */
+
+.logo {
+  display: block;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.service,
+.env {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--px-4);
+  white-space: nowrap;
+  cursor: pointer;
+  font-family: var(--font-family);
+}
+
+.service {
+  height: 26px;
+  padding: 0 var(--px-6);
+  border-radius: var(--radius-md);
+  color: oklch(var(--fg-strong));
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.service:hover,
+.service[data-state='open'] {
+  background: oklch(var(--bg-subtle));
+}
+
+.env {
+  height: 22px;
+  padding: 0 var(--px-6) 0 var(--px-10);
+  border: 1px solid oklch(var(--border-muted));
+  border-radius: 11px;
+  background: oklch(var(--bg-subtle));
+  color: oklch(var(--fg-muted));
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.env:hover,
+.env[data-state='open'] {
+  border-color: oklch(var(--border-strong));
+  color: oklch(var(--fg-strong));
+}
+
+/* Entur coral, so it's obvious when queries go to production. */
+.env[data-env='prod'],
+.env[data-env='prod']:hover,
+.env[data-env='prod'][data-state='open'] {
+  border-color: #ff5959;
+  background: #ff5959;
+  color: #181c56;
+}
+
+.service:focus-visible,
+.env:focus-visible {
+  outline: 2px solid oklch(var(--accent-blue));
+  outline-offset: 1px;
+}
+
+.chevron {
+  width: 10px;
+  height: 10px;
+  color: inherit;
+  opacity: 0.7;
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--px-16);
+}
+
+.item[data-current] {
+  color: oklch(var(--fg-strong));
+  font-weight: 600;
+}
+
+.host {
+  color: oklch(var(--fg-subtle));
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-small);
+  font-weight: 400;
+}
+
+.hint {
+  max-width: 220px;
+  margin: var(--px-4) var(--px-14) var(--px-8);
+  color: oklch(var(--fg-subtle));
+  font-size: var(--font-size-small);
+  white-space: normal;
+}
