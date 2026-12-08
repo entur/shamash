@@ -43,7 +43,7 @@ const Examples = () => {
   );
 };
 
-const Map = () => {
+const MapPanel = () => {
   const { response } = useAppPluginContext();
   return (
     <section className={`graphiql-side-panel-content ${styles.panel}`}>
@@ -79,7 +79,7 @@ export const EXAMPLES_PLUGIN: GraphiQLPlugin = {
 export const MAP_PLUGIN: GraphiQLPlugin = {
   title: 'Map',
   icon: MapIcon,
-  content: Map,
+  content: MapPanel,
 };
 
 export const FIND_ID_PLUGIN: GraphiQLPlugin = {
