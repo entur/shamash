@@ -206,4 +206,25 @@ describe('App', () => {
 
     expect(update(previous)).toBe(previous);
   });
+
+  test('forgets the example once the query is edited', async () => {
+    const setParameters = vi.fn();
+    const { findByTestId } = render(
+      <ConfigContext.Provider value={mockConfig}>
+        <App
+          pathname="/journey-planner-v3"
+          parameters={{ query: '{ a }', example: 'tripQuery' }}
+          setParameters={setParameters}
+        />
+      </ConfigContext.Provider>
+    );
+    await findByTestId('graphiql');
+
+    graphiqlProps.onEditQuery('{ b }');
+    const update = setParameters.mock.lastCall![0];
+
+    expect(update({ query: '{ a }', example: 'tripQuery' })).toEqual({
+      query: '{ b }',
+    });
+  });
 });

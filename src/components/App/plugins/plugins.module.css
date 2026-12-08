@@ -18,6 +18,10 @@
   overflow-y: auto;
 }
 
+.empty:empty {
+  display: none;
+}
+
 .empty {
   margin: 0;
   padding-block: var(--px-12);

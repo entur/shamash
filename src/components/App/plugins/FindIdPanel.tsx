@@ -17,6 +17,12 @@ const COPY_STATUS_TEXT: Record<CopyStatus, string> = {
   failed: "Couldn't copy. Allow clipboard access and try again.",
 };
 
+type SearchState =
+  | { status: 'idle' }
+  | { status: 'searching'; query: string }
+  | { status: 'done'; query: string }
+  | { status: 'failed'; query: string };
+
 const FindIdPanel = () => {
   const { enturClientName } = useConfig();
   const service = useMemo(
@@ -24,8 +30,9 @@ const FindIdPanel = () => {
     [enturClientName]
   );
   const [query, setQuery] = useState('');
+  // Results stay on screen while the next search runs, to avoid flicker
   const [results, setResults] = useState<Feature[]>([]);
-  const [searchedFor, setSearchedFor] = useState('');
+  const [search, setSearch] = useState<SearchState>({ status: 'idle' });
   const [copied, setCopied] = useState<{
     id: string;
     status: CopyStatus;
@@ -49,17 +56,25 @@ const FindIdPanel = () => {
 
     if (!value.trim()) {
       setResults([]);
-      setSearchedFor('');
+      setSearch({ status: 'idle' });
       return;
     }
 
+    setSearch({ status: 'searching', query: value });
     searchTimer.current = setTimeout(() => {
-      service.getFeatures(value, undefined, { limit: 8 }).then((features) => {
-        // Drop answers to queries the user has already typed past
-        if (value !== latestQuery.current) return;
-        setResults(features);
-        setSearchedFor(value);
-      });
+      // Answers to queries the user has already typed past are dropped
+      service.getFeatures(value, undefined, { limit: 8 }).then(
+        (features) => {
+          if (value !== latestQuery.current) return;
+          setResults(features);
+          setSearch({ status: 'done', query: value });
+        },
+        () => {
+          if (value !== latestQuery.current) return;
+          setResults([]);
+          setSearch({ status: 'failed', query: value });
+        }
+      );
     }, SEARCH_DELAY_MS);
   };
 
@@ -95,9 +110,14 @@ const FindIdPanel = () => {
           autoFocus
         />
       </div>
-      {searchedFor && results.length === 0 && (
-        <p className={styles.empty}>No matches for “{searchedFor}”.</p>
-      )}
+      <p className={styles.empty} role="status">
+        {search.status === 'searching' && 'Searching…'}
+        {search.status === 'done' &&
+          results.length === 0 &&
+          `No matches for “${search.query}”.`}
+        {search.status === 'failed' &&
+          "Couldn't reach the geocoder. Check your connection and try again."}
+      </p>
       <ul className={styles.list}>
         {results.map(({ properties: { id, label, category } }) => (
           <li key={id}>

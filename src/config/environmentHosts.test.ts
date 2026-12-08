@@ -30,6 +30,8 @@ describe('environmentUrl', () => {
 describe('isLocalhost', () => {
   test('recognises local hosts only', () => {
     expect(isLocalhost({ hostname: 'localhost' })).toBe(true);
+    expect(isLocalhost({ hostname: 'app.localhost' })).toBe(true);
+    expect(isLocalhost({ hostname: '0.0.0.0' })).toBe(true);
     expect(isLocalhost({ hostname: 'api.dev.entur.io' })).toBe(false);
   });
 });

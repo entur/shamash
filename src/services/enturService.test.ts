@@ -86,24 +86,22 @@ describe('EnturService', () => {
     ]);
   });
 
-  it('should handle API errors gracefully', async () => {
+  it('rejects on network errors, so callers can tell them from no matches', async () => {
     (fetch as any).mockRejectedValueOnce(new Error('Network error'));
 
     const service = createEnturService({ clientName: 'test-client' });
-    const result = await service.getFeatures('test');
 
-    expect(result).toEqual([]);
+    await expect(service.getFeatures('test')).rejects.toThrow('Network error');
   });
 
-  it('should handle HTTP errors gracefully', async () => {
+  it('rejects on HTTP errors', async () => {
     (fetch as any).mockResolvedValueOnce({
       ok: false,
       status: 500,
     });
 
     const service = createEnturService({ clientName: 'test-client' });
-    const result = await service.getFeatures('test');
 
-    expect(result).toEqual([]);
+    await expect(service.getFeatures('test')).rejects.toThrow('500');
   });
 });

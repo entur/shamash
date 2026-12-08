@@ -7,10 +7,10 @@ export const ENVIRONMENTS: { id: Environment; label: string; host: string }[] =
     { id: 'dev', label: 'Dev', host: 'api.dev.entur.io' },
   ];
 
-const LOCAL_HOSTNAMES = ['localhost', '127.0.0.1', '[::1]'];
+const LOCAL_HOSTNAMES = ['localhost', '127.0.0.1', '0.0.0.0', '[::1]'];
 
-export const isLocalhost = (location: Pick<Location, 'hostname'>) =>
-  LOCAL_HOSTNAMES.includes(location.hostname);
+export const isLocalhost = ({ hostname }: Pick<Location, 'hostname'>) =>
+  LOCAL_HOSTNAMES.includes(hostname) || hostname.endsWith('.localhost');
 
 /**
  * Each environment is its own deployment, so switching moves the whole app to

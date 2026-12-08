@@ -144,11 +144,11 @@ export const App: React.FC<AppProps> = ({
           loadedExampleVariables.current = null;
         }
 
-        // Remove example param and show full query/variables
-        const urlParameters = { ...newParameters };
-        delete urlParameters.example;
+        // The editor no longer holds the example: drop it from the URL and
+        // state, and show the full query/variables instead
+        delete newParameters.example;
         history.replace({
-          search: queryString.stringify(urlParameters),
+          search: queryString.stringify(newParameters),
         });
       }
 
@@ -279,19 +279,25 @@ export const App: React.FC<AppProps> = ({
 
   const { variables, operationName } = parameters;
 
-  const exampleKeys = Object.keys(exampleQueries || {});
+  // App re-renders on every keystroke; a stable value keeps the plugin panels
+  // (the map especially) from re-rendering with it
+  const currentServiceId = currentService?.id;
+  const currentExample =
+    typeof parameters.example === 'string' ? parameters.example : undefined;
+  const pluginContext = useMemo(
+    () => ({
+      response,
+      exampleKeys: Object.keys(exampleQueries || {}),
+      currentExample,
+      exampleHref: (key: string) =>
+        exampleHref(currentServiceId ?? DEFAULT_SERVICE_ID, key),
+    }),
+    [response, exampleQueries, currentExample, currentServiceId]
+  );
 
   if (currentService == null || transport == null) {
     return <NotFound />;
   }
-
-  const pluginContext = {
-    response,
-    exampleKeys,
-    currentExample:
-      typeof parameters.example === 'string' ? parameters.example : undefined,
-    exampleHref: (key: string) => exampleHref(currentService.id, key),
-  };
 
   return (
     <div className="App">

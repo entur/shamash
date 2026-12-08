@@ -55,6 +55,23 @@ describe('FindIdPanel', () => {
     ).toBeInTheDocument();
   });
 
+  test('shows that a search is running', async () => {
+    getFeatures.mockReturnValue(new Promise(() => {}));
+    await search('Jernbanetorget');
+
+    expect(screen.getByRole('status')).toHaveTextContent('Searching…');
+  });
+
+  test('tells a failed search apart from no matches', async () => {
+    getFeatures.mockRejectedValue(new Error('Geocoder responded with 503'));
+    await search('Jernbanetorget');
+
+    expect(
+      await screen.findByText(/Couldn't reach the geocoder/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/No matches/)).not.toBeInTheDocument();
+  });
+
   test('copies the ID of a clicked result', async () => {
     getFeatures.mockResolvedValue([feature]);
     const user = await search('Jernbanetorget');
