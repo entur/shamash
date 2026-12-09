@@ -29,9 +29,9 @@ const FindIdPanel = () => {
     [enturClientName]
   );
   const { findIdSession: session } = useAppPluginContext();
-  const [query, setQueryState] = useState(() => session.restore().query);
+  const [query, setQuery] = useState(() => session.restore().query);
   // Results stay on screen while the next search runs, to avoid flicker
-  const [results, setResultsState] = useState(() => session.restore().results);
+  const [results, setResults] = useState(() => session.restore().results);
   const [search, setSearch] = useState<SearchState>({ status: 'idle' });
   const [copyStatus, setCopyStatus] = useState<{
     id: string;
@@ -49,24 +49,24 @@ const FindIdPanel = () => {
     []
   );
 
-  const setQuery = (value: string) => {
+  const saveQuery = (value: string) => {
     session.save({ query: value });
-    setQueryState(value);
+    setQuery(value);
   };
-  const setResults = (features: Feature[]) => {
+  const saveResults = (features: Feature[]) => {
     session.save({ results: features });
-    setResultsState(features);
+    setResults(features);
   };
 
   const onQueryChange = (value: string) => {
-    setQuery(value);
+    saveQuery(value);
     // Each keystroke starts a new request; answers to earlier ones are
     // dropped, even when the user has typed their way back to the same text
     const request = ++latestRequest.current;
     clearTimeout(searchTimer.current);
 
     if (!value.trim()) {
-      setResults([]);
+      saveResults([]);
       setSearch({ status: 'idle' });
       return;
     }
@@ -76,12 +76,12 @@ const FindIdPanel = () => {
       service.getFeatures(value, { limit: 8 }).then(
         (features) => {
           if (request !== latestRequest.current) return;
-          setResults(features);
+          saveResults(features);
           setSearch({ status: 'done', query: value });
         },
         () => {
           if (request !== latestRequest.current) return;
-          setResults([]);
+          saveResults([]);
           setSearch({ status: 'failed', query: value });
         }
       );
