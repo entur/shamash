@@ -101,14 +101,14 @@ const setup = (
 };
 
 describe('Run hint', () => {
-  test('shows once the editor is ready, and retires when a query runs', () => {
+  test('shows once the editor is ready, and retires when a query runs', async () => {
     graphiql.state.queryEditor = null;
     const { update } = setup();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
 
     graphiql.state.queryEditor = {};
     update({});
-    expect(screen.getByRole('status')).toHaveTextContent(RUN_TEXT);
+    expect(await screen.findByText(RUN_TEXT)).toBeInTheDocument();
 
     graphiql.state.isFetching = true;
     update({});
@@ -144,10 +144,10 @@ describe('Run hint', () => {
 });
 
 describe('Map hint', () => {
-  test('shows after a result the map can draw, then retires when Map opens', () => {
+  test('shows after a result the map can draw, then retires when Map opens', async () => {
     const { update } = setup();
     update({ response: trip });
-    expect(screen.getByRole('status')).toHaveTextContent(MAP_TEXT);
+    expect(await screen.findByText(MAP_TEXT)).toBeInTheDocument();
 
     graphiql.state.visiblePlugin = MAP_PLUGIN;
     update({});
@@ -171,12 +171,12 @@ describe('Map hint', () => {
     expect(mapData.calls).toBe(calls);
   });
 
-  test('only one hint shows at a time', () => {
+  test('only one hint shows at a time', async () => {
     const { update } = setup();
     expect(screen.getAllByRole('status')).toHaveLength(1);
     update({ response: trip });
     expect(screen.getAllByRole('status')).toHaveLength(1);
-    expect(screen.getByRole('status')).toHaveTextContent(MAP_TEXT);
+    expect(await screen.findByText(MAP_TEXT)).toBeInTheDocument();
   });
 });
 
@@ -233,7 +233,7 @@ describe('Tour', () => {
   test('hides a showing hint, which does not come back afterwards', async () => {
     const onTourClose = vi.fn();
     const { update } = setup({ onTourClose });
-    expect(screen.getByRole('status')).toHaveTextContent(RUN_TEXT);
+    expect(await screen.findByText(RUN_TEXT)).toBeInTheDocument();
 
     update({ tourOpen: true });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();

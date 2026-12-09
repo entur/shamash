@@ -1,4 +1,10 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import {
   arrow,
@@ -6,6 +12,7 @@ import {
   flip,
   offset,
   shift,
+  size,
   useFloating,
 } from '@floating-ui/react-dom';
 import { usePortalContainer } from '@graphiql/react';
@@ -20,6 +27,9 @@ interface CalloutProps {
   label?: string;
   onClose: () => void;
   children: React.ReactNode;
+  /** A tour step's place in the tour, such as "2 of 5". */
+  progress?: string;
+  /** Buttons under the text. */
   footer?: React.ReactNode;
 }
 
@@ -43,6 +53,7 @@ export const Callout: React.FC<CalloutProps> = ({
   label,
   onClose,
   children,
+  progress,
   footer,
 }) => {
   // Inside GraphiQL's container, where its theme variables apply
@@ -50,6 +61,27 @@ export const Callout: React.FC<CalloutProps> = ({
   const [arrowElement, setArrowElement] = useState<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const isTour = variant === 'tour';
+  const textId = useId();
+  const progressId = useId();
+  // Screen readers announce what changes in a status region, so a hint's
+  // region goes in empty and gets its text a frame later
+  const [textShown, setTextShown] = useState(isTour);
+  useEffect(() => {
+    if (isTour) return;
+    const frame = requestAnimationFrame(() => setTextShown(true));
+    return () => cancelAnimationFrame(frame);
+  }, [isTour]);
+
+  // Closing a hint takes focus with it: hand it to what the hint pointed at
+  // (the tour returns focus to its "?" button itself)
+  const close = () => {
+    if (!isTour) target.focus();
+    onClose();
+  };
+  const closeRef = useRef(close);
+  useLayoutEffect(() => {
+    closeRef.current = close;
+  });
 
   const {
     refs,
@@ -62,8 +94,17 @@ export const Callout: React.FC<CalloutProps> = ({
     whileElementsMounted: autoUpdate,
     middleware: [
       offset(10),
-      flip(),
+      // Cards beside the sidebar stay on its right: it sits at the screen's
+      // left edge, so the other side is off screen
+      flip({ mainAxis: placement !== 'right' }),
       shift({ padding: 8 }),
+      // Never wider than the screen allows, so no text is cut off
+      size({
+        padding: 8,
+        apply({ availableWidth, elements }) {
+          elements.floating.style.maxWidth = `${Math.min(280, availableWidth)}px`;
+        },
+      }),
       arrow({ element: arrowElement }),
     ],
   });
@@ -77,19 +118,21 @@ export const Callout: React.FC<CalloutProps> = ({
   }, [isTour, target]);
 
   useEffect(() => {
-    if (!isTour) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      // The tour isn't modal: Escape that closes the editor's suggestions, a
-      // menu or a dialog belongs to them
       const from = event.target instanceof Element ? event.target : null;
       const inCallout = from !== null && cardRef.current?.contains(from);
-      if (!inCallout && from?.closest(ESCAPE_OWNERS)) return;
-      onClose();
+      // A hint only closes on Escape from inside it. The tour isn't modal:
+      // Escape that closes the editor's suggestions, a menu or a dialog
+      // belongs to them.
+      if (isTour ? !inCallout && from?.closest(ESCAPE_OWNERS) : !inCallout) {
+        return;
+      }
+      closeRef.current();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isTour, onClose]);
+  }, [isTour]);
 
   if (!target.isConnected) return null;
 
@@ -102,11 +145,16 @@ export const Callout: React.FC<CalloutProps> = ({
         cardRef.current = node;
         refs.setFloating(node);
       }}
-      className={`${styles.callout} ${isTour ? '' : styles.hint}`}
+      className={styles.callout}
       style={floatingStyles}
       {...(isTour
-        ? { role: 'dialog', 'aria-label': label, tabIndex: -1 }
-        : { role: 'status' })}
+        ? {
+            role: 'dialog',
+            'aria-label': label,
+            'aria-describedby': progress ? `${textId} ${progressId}` : textId,
+            tabIndex: -1,
+          }
+        : {})}
     >
       <div
         ref={setArrowElement}
@@ -120,17 +168,32 @@ export const Callout: React.FC<CalloutProps> = ({
         aria-hidden="true"
       />
       <div className={styles.body}>
-        <p className={styles.text}>{children}</p>
+        <p
+          id={textId}
+          className={styles.text}
+          role={isTour ? undefined : 'status'}
+        >
+          {textShown && children}
+        </p>
         <button
           type="button"
           className={styles.close}
           aria-label="Close"
-          onClick={onClose}
+          onClick={close}
         >
           ×
         </button>
       </div>
-      {footer && <div className={styles.footer}>{footer}</div>}
+      {(progress || footer) && (
+        <div className={styles.footer}>
+          {progress && (
+            <span id={progressId} className={styles.counter}>
+              {progress}
+            </span>
+          )}
+          {footer}
+        </div>
+      )}
     </div>,
     container
   );

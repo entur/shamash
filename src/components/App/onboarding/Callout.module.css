@@ -1,43 +1,24 @@
-/* Rendered inside GraphiQL's container, so it uses GraphiQL's design tokens. */
+/* Rendered inside GraphiQL's container, so it uses GraphiQL's design tokens.
+   Hints and tour steps stand out from GraphiQL's panels: an accent card with
+   text in the page colour, which is dark on the dark theme's light blue and
+   white on the light theme's dark blue. */
 
 .callout {
   /* Above the editors, below GraphiQL's dialogs (10) */
   z-index: 5;
   width: max-content;
+  /* Callout narrows this further on small screens */
   max-width: 280px;
   padding: var(--px-12);
-  border: 1px solid oklch(var(--border-default));
+  border: 1px solid oklch(var(--accent-blue));
   border-radius: var(--radius-md);
-  background: oklch(var(--bg-elevated));
+  background: oklch(var(--accent-blue));
   box-shadow: var(--shadow-popover);
-  color: oklch(var(--fg-default));
+  color: oklch(var(--bg-canvas));
   font-family: var(--font-family);
   font-size: calc(var(--font-size-body) + 1px);
-  line-height: 1.45;
-}
-
-/* Hints stand out from GraphiQL's panels: accent card, text in the page
-   colour (dark on the light dark-theme blue, white on the light-theme blue) */
-.hint,
-.hint .arrow {
-  border-color: oklch(var(--accent-blue));
-  background: oklch(var(--accent-blue));
-}
-
-.hint {
-  color: oklch(var(--bg-canvas));
   font-weight: var(--font-weight-medium, 500);
-}
-
-.hint .close {
-  color: inherit;
-  opacity: 0.75;
-}
-
-.hint .close:hover {
-  background: oklch(var(--bg-canvas) / 0.15);
-  color: inherit;
-  opacity: 1;
+  line-height: 1.45;
 }
 
 .callout:focus-visible {
@@ -45,12 +26,19 @@
   outline-offset: 2px;
 }
 
+/* Buttons on the blue card get a ring in the page colour, which stands out
+   against the blue */
+.callout button:focus-visible {
+  outline: 2px solid oklch(var(--bg-canvas));
+  outline-offset: 2px;
+}
+
 .arrow {
   position: absolute;
   width: 10px;
   height: 10px;
-  border: 1px solid oklch(var(--border-default));
-  background: oklch(var(--bg-elevated));
+  border: 1px solid oklch(var(--accent-blue));
+  background: oklch(var(--accent-blue));
   /* One corner shows; Callout turns it towards the target */
   clip-path: polygon(0 0, 100% 0, 0 100%);
 }
@@ -67,21 +55,25 @@
 }
 
 .close {
+  display: flex;
   flex-shrink: 0;
-  margin: -4px -4px 0 0;
-  padding: 0 var(--px-4);
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px -6px 0 0;
+  padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
-  color: oklch(var(--fg-subtle));
+  color: inherit;
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
 }
 
 .close:hover {
-  background: oklch(var(--bg-subtle));
-  color: oklch(var(--fg-default));
+  background: oklch(var(--bg-canvas) / 0.15);
 }
 
 .footer {
@@ -91,16 +83,8 @@
   margin-top: var(--px-12);
 }
 
-/* The element a tour step points at */
-:global([data-tour-active]) {
-  outline: 2px solid oklch(var(--accent-blue));
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
 .counter {
   margin-right: auto;
-  color: oklch(var(--fg-subtle));
   font-size: var(--font-size-caption, 12px);
 }
 
@@ -114,27 +98,36 @@
   cursor: pointer;
 }
 
+/* Reversed out of the card: page-colour button, blue text */
 .primary {
-  border: 0;
-  background: oklch(var(--accent-blue));
-  color: oklch(var(--bg-canvas));
+  border: 1px solid oklch(var(--bg-canvas));
+  background: oklch(var(--bg-canvas));
+  color: oklch(var(--accent-blue));
   font-weight: 600;
 }
 
 .secondary {
-  border: 1px solid oklch(var(--border-default));
+  border: 1px solid oklch(var(--bg-canvas));
   background: none;
-  color: oklch(var(--fg-default));
+  color: inherit;
 }
 
 .secondary:hover {
-  background: oklch(var(--bg-subtle));
+  background: oklch(var(--bg-canvas) / 0.15);
 }
 
-/* The element a hint points at pulses gently */
+/* The element a tour step points at */
+:global([data-tour-active]) {
+  outline: 2px solid oklch(var(--accent-blue));
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* The element a hint points at pulses three times, under the five seconds
+   after which moving content must be pausable */
 :global([data-hint-target]) {
   border-radius: var(--radius-sm);
-  animation: onboarding-pulse 1.6s ease-out infinite;
+  animation: onboarding-pulse 1.6s ease-out 3;
 }
 
 @keyframes onboarding-pulse {

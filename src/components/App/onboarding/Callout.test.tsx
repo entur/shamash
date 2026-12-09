@@ -12,7 +12,7 @@ const addTarget = () => {
 };
 
 describe('Callout', () => {
-  test('a hint shows its text without taking focus', () => {
+  test('a hint shows its text without taking focus', async () => {
     const target = addTarget();
     target.focus();
 
@@ -27,7 +27,10 @@ describe('Callout', () => {
       </Callout>
     );
 
-    expect(screen.getByRole('status')).toHaveTextContent('Run the query here');
+    expect(await screen.findByText('Run the query here')).toHaveAttribute(
+      'role',
+      'status'
+    );
     expect(target).toHaveFocus();
     target.remove();
   });
@@ -172,6 +175,122 @@ describe('Callout', () => {
     focusElsewhere(target);
     await userEvent.keyboard('{Escape}');
     expect(onClose).not.toHaveBeenCalled();
+    target.remove();
+  });
+
+  test('closing a hint moves focus to what it pointed at, not the page start', async () => {
+    const target = addTarget();
+    render(
+      <Callout
+        target={target}
+        placement="bottom"
+        variant="hint"
+        onClose={vi.fn()}
+      >
+        Text
+      </Callout>
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(target).toHaveFocus();
+    target.remove();
+  });
+
+  test('Escape closes a hint while focus is inside it', async () => {
+    const target = addTarget();
+    const onClose = vi.fn();
+    render(
+      <Callout
+        target={target}
+        placement="bottom"
+        variant="hint"
+        onClose={onClose}
+      >
+        Text
+      </Callout>
+    );
+
+    screen.getByRole('button', { name: 'Close' }).focus();
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(target).toHaveFocus();
+    target.remove();
+  });
+
+  test('Escape elsewhere leaves a hint alone', async () => {
+    const target = addTarget();
+    const onClose = vi.fn();
+    render(
+      <Callout
+        target={target}
+        placement="bottom"
+        variant="hint"
+        onClose={onClose}
+      >
+        Text
+      </Callout>
+    );
+
+    target.focus();
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    target.remove();
+  });
+
+  // Screen readers announce a status region's changes, not its first content
+  test('a hint adds its text after its status region is in the page', async () => {
+    const target = addTarget();
+    const regions: { empty: boolean }[] = [];
+    const observer = new MutationObserver((mutations) => {
+      for (const { addedNodes } of mutations) {
+        addedNodes.forEach((node) => {
+          if (node instanceof HTMLElement) {
+            const status = node.matches('[role=status]')
+              ? node
+              : node.querySelector('[role=status]');
+            if (status) regions.push({ empty: status.textContent === '' });
+          }
+        });
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    render(
+      <Callout
+        target={target}
+        placement="bottom"
+        variant="hint"
+        onClose={vi.fn()}
+      >
+        Run the query here
+      </Callout>
+    );
+    await screen.findByText('Run the query here');
+    observer.disconnect();
+
+    expect(regions[0]).toEqual({ empty: true });
+    target.remove();
+  });
+
+  test('a tour step describes itself with its text and progress, not its buttons', () => {
+    const target = addTarget();
+    render(
+      <Callout
+        target={target}
+        placement="bottom"
+        variant="tour"
+        label="Tour"
+        onClose={vi.fn()}
+        progress="2 of 5"
+        footer={<button type="button">Next</button>}
+      >
+        Step text
+      </Callout>
+    );
+
+    expect(
+      screen.getByRole('dialog', { name: 'Tour' })
+    ).toHaveAccessibleDescription('Step text 2 of 5');
     target.remove();
   });
 });

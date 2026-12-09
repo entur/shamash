@@ -187,11 +187,9 @@ const Tour: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       variant="tour"
       label="Tour"
       onClose={onClose}
+      progress={`${index + 1} of ${steps.length}`}
       footer={
         <>
-          <span className={styles.counter}>
-            {index + 1} of {steps.length}
-          </span>
           {index > 0 && (
             <button
               type="button"
