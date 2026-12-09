@@ -1,4 +1,5 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronDownIcon,
   DropdownMenu,
@@ -32,7 +33,8 @@ interface EnturBrandProps {
 
 /**
  * Rendered in GraphiQL's top bar `brand` slot, to the left of the endpoint URL:
- * the controls that decide where the query is sent.
+ * the controls that decide where the query is sent. Tour and Settings go to
+ * the far right of the bar.
  */
 const EnturBrand: React.FC<EnturBrandProps> = ({
   services,
@@ -63,6 +65,47 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
     return () =>
       window.removeEventListener('keydown', openSettings, { capture: true });
   }, []);
+
+  // The top bar this brand sits in, found from the logo once it mounts
+  const [topBar, setTopBar] = useState<HTMLElement | null>(null);
+  const logoRef = useCallback((logo: HTMLImageElement | null) => {
+    setTopBar(logo?.closest<HTMLElement>('.graphiql-top-bar') ?? null);
+  }, []);
+
+  const actions = (
+    <>
+      <button
+        type="button"
+        className={`${styles.pill} ${styles.help}`}
+        aria-label="Show tour"
+        onClick={onShowTour}
+      >
+        <span className={styles.helpMark} aria-hidden="true">
+          ?
+        </span>
+        <span>Tour</span>
+      </button>
+
+      {/* GraphiQL's own gear sits at the foot of the plugin rail, where it's
+          easy to miss; custom.css hides that one. */}
+      <button
+        ref={settingsButtonRef}
+        type="button"
+        className={styles.pill}
+        onClick={() => setSettingsOpen(true)}
+      >
+        <SettingsIcon className={styles.settingsIcon} aria-hidden="true" />
+        <span>Settings</span>
+      </button>
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        showPersistHeadersSettings
+        restoreFocusRef={settingsButtonRef}
+      />
+    </>
+  );
+
   const serviceLabel =
     services.find((s) => s.id === currentServiceId)?.name ?? currentServiceId;
   const envLabel = ENVIRONMENTS.find((e) => e.id === environment)?.label;
@@ -71,6 +114,7 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
   return (
     <>
       <img
+        ref={logoRef}
         alt="Entur"
         src={resolvedTheme === 'dark' ? whiteLogo : normalLogo}
         className={styles.logo}
@@ -139,35 +183,9 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
         </DropdownMenu.Content>
       </DropdownMenu>
 
-      {/* GraphiQL's own gear sits at the foot of the plugin rail, where it's
-          easy to miss; custom.css hides that one. */}
-      <button
-        ref={settingsButtonRef}
-        type="button"
-        className={styles.pill}
-        onClick={() => setSettingsOpen(true)}
-      >
-        <SettingsIcon className={styles.settingsIcon} aria-hidden="true" />
-        <span>Settings</span>
-      </button>
-      <SettingsDialog
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        showPersistHeadersSettings
-        restoreFocusRef={settingsButtonRef}
-      />
-
-      <button
-        type="button"
-        className={`${styles.pill} ${styles.help}`}
-        aria-label="Show tour"
-        onClick={onShowTour}
-      >
-        <span className={styles.helpMark} aria-hidden="true">
-          ?
-        </span>
-        <span>Tour</span>
-      </button>
+      {/* GraphiQL's top bar has no slot after Run, so these are portalled
+          to its end. Standalone (in tests) they render in place. */}
+      {topBar ? createPortal(actions, topBar) : actions}
     </>
   );
 };

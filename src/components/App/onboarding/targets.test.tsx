@@ -128,4 +128,19 @@ describe('onboarding targets in GraphiQL', () => {
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(button).toHaveFocus();
   });
+
+  test('puts Tour, then Settings, at the far right of the top bar, after Run', () => {
+    const { container } = renderGraphiQL();
+    const topBar = container.querySelector<HTMLElement>('.graphiql-top-bar')!;
+    const [run, tour, settings] = [
+      'Run operation',
+      'Show tour',
+      'Settings',
+    ].map((name) => within(topBar).getByRole('button', { name }));
+    expect(topBar.lastElementChild).toBe(settings);
+    expect(settings.previousElementSibling).toBe(tour);
+    expect(
+      run.compareDocumentPosition(tour) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
 });
