@@ -1,4 +1,5 @@
 import React, {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -46,8 +47,18 @@ const ARROW = {
   right: { edge: 'left', rotate: -45 },
 } as const;
 
-const ESCAPE_OWNERS =
-  '.monaco-editor, [role="menu"], [role="listbox"], [role="dialog"]';
+const ESCAPE_OWNERS = '[role="menu"], [role="listbox"], [role="dialog"]';
+
+// The editor's pop-ups that close on Escape: suggestions, find, parameter
+// hints. Without one open, Escape in the editor ends the tour.
+const EDITOR_POPUPS =
+  '.suggest-widget.visible, .find-widget.visible, .parameter-hints-widget.visible';
+
+const escapeOwnedBy = (from: Element | null) => {
+  if (from?.closest(ESCAPE_OWNERS)) return true;
+  const editor = from?.closest('.monaco-editor');
+  return !!editor?.querySelector(EDITOR_POPUPS);
+};
 
 // The tour isn't modal: Escape that closes the editor's suggestions, a menu
 // or a dialog belongs to them
@@ -55,7 +66,7 @@ const escapeClosesTour = (
   event: KeyboardEvent,
   from: Element | null,
   inCallout: boolean
-) => !event.defaultPrevented && (inCallout || !from?.closest(ESCAPE_OWNERS));
+) => !event.defaultPrevented && (inCallout || !escapeOwnedBy(from));
 
 // A hint closes on Escape from what it points at, even when that element's
 // tooltip also closed on the same key, or from inside the hint itself
@@ -139,7 +150,8 @@ export const Callout: React.FC<CalloutProps> = ({
   // A tour step takes focus when it opens, not when GraphiQL replaces the
   // element it points at
   useLayoutEffect(() => {
-    if (isTour) cardRef.current?.focus();
+    // Before the first position is applied: don't scroll to where it starts
+    if (isTour) cardRef.current?.focus({ preventScroll: true });
   }, [isTour]);
 
   useEffect(() => {
@@ -157,6 +169,16 @@ export const Callout: React.FC<CalloutProps> = ({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [isTour, target]);
 
+  // A stable ref, so Floating UI doesn't reset the card on every render
+  const { setFloating } = refs;
+  const cardElementRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      cardRef.current = node;
+      setFloating(node);
+    },
+    [setFloating]
+  );
+
   if (!target.isConnected) return null;
 
   const side = finalPlacement.split('-')[0] as keyof typeof ARROW;
@@ -164,10 +186,7 @@ export const Callout: React.FC<CalloutProps> = ({
 
   return createPortal(
     <div
-      ref={(node) => {
-        cardRef.current = node;
-        refs.setFloating(node);
-      }}
+      ref={cardElementRef}
       className={styles.callout}
       style={floatingStyles}
       {...(isTour

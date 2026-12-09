@@ -120,13 +120,11 @@
 :global([data-tour-active]) {
   outline: 2px solid oklch(var(--accent-blue));
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
 }
 
 /* The element a hint points at pulses three times, under the five seconds
    after which moving content must be pausable */
 :global([data-hint-target]) {
-  border-radius: var(--radius-sm);
   animation: onboarding-pulse 1.6s ease-out 3;
 }
 

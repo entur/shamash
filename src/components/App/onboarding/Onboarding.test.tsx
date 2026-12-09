@@ -9,11 +9,16 @@ import { createOnboardingStore, type OnboardingStore } from './onboardingStore';
 
 const graphiql = vi.hoisted(() => ({
   state: {} as Record<string, unknown>,
+  // Selector calls, a stand-in for Onboarding's renders
+  reads: 0,
 }));
 
 vi.mock('@graphiql/react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@graphiql/react')>()),
-  useGraphiQL: (select: (state: unknown) => unknown) => select(graphiql.state),
+  useGraphiQL: (select: (state: unknown) => unknown) => {
+    graphiql.reads++;
+    return select(graphiql.state);
+  },
   usePortalContainer: () => undefined,
   isMacOs: false,
 }));
@@ -193,6 +198,28 @@ describe('Map hint', () => {
     update({});
     update({});
     expect(mapData.calls).toBe(calls);
+  });
+
+  test('skips the map check when the Map hint cannot show', () => {
+    store.retire('run');
+    store.retire('map');
+    mapData.calls = 0;
+    setup({ response: trip });
+    expect(mapData.calls).toBe(0);
+  });
+
+  test("ignores the editor's own DOM changes while a hint shows", async () => {
+    const editor = page.querySelector('section')!;
+    editor.innerHTML = '<div class="monaco-editor"></div>';
+    setup();
+    await screen.findByText(RUN_TEXT);
+    // Let the hint's own follow-up renders settle first
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const reads = graphiql.reads;
+
+    editor.firstElementChild!.append(document.createElement('span'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(graphiql.reads).toBe(reads);
   });
 
   test('only one hint shows at a time', async () => {

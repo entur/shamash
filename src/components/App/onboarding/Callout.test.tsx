@@ -338,4 +338,70 @@ describe('Callout', () => {
     ).toHaveAccessibleDescription('Step text 2 of 5');
     target.remove();
   });
+
+  describe('Escape from the editor', () => {
+    const renderTour = (onClose: () => void) => {
+      const target = addTarget();
+      const editor = document.createElement('div');
+      editor.className = 'monaco-editor';
+      editor.innerHTML =
+        '<textarea></textarea><div class="suggest-widget"></div>';
+      document.body.append(editor);
+      render(
+        <Callout
+          target={target}
+          placement="bottom"
+          variant="tour"
+          label="Tour"
+          onClose={onClose}
+        >
+          Step text
+        </Callout>
+      );
+      editor.querySelector('textarea')!.focus();
+      return {
+        editor,
+        cleanup: () => {
+          target.remove();
+          editor.remove();
+        },
+      };
+    };
+
+    test('ends the tour', async () => {
+      const onClose = vi.fn();
+      const { cleanup } = renderTour(onClose);
+      await userEvent.keyboard('{Escape}');
+      expect(onClose).toHaveBeenCalledTimes(1);
+      cleanup();
+    });
+
+    test('closes open suggestions instead of the tour', async () => {
+      const onClose = vi.fn();
+      const { editor, cleanup } = renderTour(onClose);
+      editor.querySelector('.suggest-widget')!.classList.add('visible');
+      await userEvent.keyboard('{Escape}');
+      expect(onClose).not.toHaveBeenCalled();
+      cleanup();
+    });
+  });
+
+  test('a tour step takes focus without scrolling the page', () => {
+    const target = addTarget();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    render(
+      <Callout
+        target={target}
+        placement="bottom"
+        variant="tour"
+        label="Tour"
+        onClose={vi.fn()}
+      >
+        Step text
+      </Callout>
+    );
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
+    target.remove();
+  });
 });

@@ -31,6 +31,13 @@ const HINTS: Record<
   },
 };
 
+// The editor redraws its lines on every keystroke; none of the targets live
+// inside it
+const outsideEditor = (record: MutationRecord) =>
+  !(
+    record.target instanceof Element && record.target.closest('.monaco-editor')
+  );
+
 /**
  * Re-renders when GraphiQL adds, removes or relabels elements, so callouts
  * find a button that appears late or is replaced. Only watches while asked.
@@ -40,7 +47,8 @@ const useDomChanges = (watching: boolean) => {
   useEffect(() => {
     if (!watching) return;
     let frame = 0;
-    const observer = new MutationObserver(() => {
+    const observer = new MutationObserver((records) => {
+      if (!records.some(outsideEditor)) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(changed);
     });
@@ -140,13 +148,19 @@ export const Onboarding: React.FC<OnboardingProps> = ({
     }
   }, [mapOpen, store]);
 
-  // App re-renders on every keystroke; the check decodes every polyline
-  const mappable = useMemo(() => hasMapData(response), [response]);
+  // App re-renders on every keystroke, and the check decodes every
+  // polyline: only run it when the Map hint could show, once per response
+  const mapHintPossible =
+    editorReady && !tourOpen && !mapOpen && store.canShow('map');
+  const mappable = useMemo(
+    () => mapHintPossible && hasMapData(response),
+    [mapHintPossible, response]
+  );
 
   const pickHint = (): HintId | null => {
     if (tourOpen || !editorReady) return null;
     if (store.canShow('run') && !ranQuery) return 'run';
-    if (store.canShow('map') && !mapOpen && mappable) return 'map';
+    if (mappable) return 'map';
     return null;
   };
   const hint = pickHint();

@@ -1,7 +1,8 @@
 # Onboarding hints and help tour
 
 **Date:** 2026-12-09
-**Status:** Draft design, awaiting approval
+**Status:** Approved and implemented (entur/shamash#696). Later changes are
+noted where they apply.
 
 ## Why
 
@@ -91,7 +92,7 @@ added.
 ### Callout component
 
 - A small card with an arrow, a short text, and a close button (×). Tour
-  steps also have "Back", "Next" / "Done", and a "2 of 4" counter.
+  steps also have "Back", "Next" / "Done", and a "2 of 6" counter.
 - Fixed placement per target: below Run, to the right of rail icons. It may
   overlap the top edge of the editor or an open side panel; that is fine
   because it is small, non-modal and closable.
@@ -102,7 +103,9 @@ added.
 - Hints: `role="status"`, non-modal, they don't move focus. The close
   button is reachable by Tab.
 - Tour: `role="dialog"` with a label. Focus moves to the callout when the tour
-  starts and returns to "?" when it ends. Escape ends the tour. No dimming
+  starts and returns to "?" when it ends. Escape ends the tour, including from
+  the editor; only while the editor's suggestions, find box or parameter hints
+  are open does Escape close those instead. No dimming
   overlay; the target gets a highlight ring instead.
 
 ### Hints
@@ -118,7 +121,8 @@ use up the 3 chances in a minute. The visit count is stored per hint; a
 
 **Run hint.** Shows once the editor has loaded, if the person has never run a
 query in this browser. Points at Run:
-"Run the query here to see the result. Shortcut: Ctrl/⌘ + Enter."
+"Run the query here to see the result. Shortcut: ⌘ + Enter." (Ctrl + Enter
+off a Mac: the shortcut shown follows the platform.)
 It retires when a result arrives (any non-introspection response,
 via the existing `ResultListener`) or when × is clicked, or after 3 visits.
 
@@ -140,8 +144,11 @@ Search for ID has no natural moment for a hint. The tour covers it.
 
 ### "?" button and tour
 
-A "?" button (`aria-label="Show tour"`) in the top bar, at the right end of
-the `EnturBrand` slot. Clicking it closes any hint and starts the tour.
+A "? Tour" button (`aria-label="Show tour"`) at the far right of the top bar,
+after Run, followed by Settings, which replaces GraphiQL's gear at the foot of
+the plugin rail. GraphiQL's top bar has no slot there, so `EnturBrand` portals
+both buttons into it. (Changed after first use: "?" first sat at the right end
+of the `EnturBrand` slot.) Clicking it closes any hint and starts the tour.
 
 Tour steps, in order:
 
@@ -151,7 +158,8 @@ Tour steps, in order:
    underlined. Results show on the right."
 1. **Service and environment.** "Pick which Entur API to query, and whether
    to use dev, staging or production."
-2. **Run.** "Run the query to see the result. Shortcut: Ctrl/⌘ + Enter."
+2. **Run.** "Run the query to see the result. Shortcut: ⌘ + Enter." (Ctrl
+   off a Mac.)
 3. **Examples.** "Ready-made queries for this API. Opening one replaces the
    current query."
 4. **Map.** "Draws trips, service journeys, flexible areas and vehicles from the

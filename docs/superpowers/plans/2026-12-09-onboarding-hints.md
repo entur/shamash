@@ -2,6 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Historical.** This is the plan as first executed. Behaviour changed
+> afterwards: the tour has six steps (the editor first), finishing or closing
+> it retires only the Run hint, and Tour and Settings sit at the far right of
+> the top bar. Where this plan and the spec disagree, the spec
+> (`docs/superpowers/specs/2026-12-09-onboarding-hints-design.md`) and the
+> code are right.
+
 **Goal:** Point new users at Run and Map with small callouts that retire on
 their own, and add a "?" button that replays a five-step tour.
 
