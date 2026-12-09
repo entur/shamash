@@ -2,12 +2,7 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
-import {
-  ActivityRail,
-  ExecuteButton,
-  GraphiQLProvider,
-  Tooltip,
-} from '@graphiql/react';
+import { GraphiQL } from 'graphiql';
 import { createTransport } from '@graphiql/toolkit';
 import EnturBrand from '../EnturBrand';
 import { PLUGINS } from '../plugins';
@@ -17,23 +12,28 @@ vi.mock('../../../static/images/entur.png', () => ({ default: 'entur.png' }));
 vi.mock('../../../static/images/entur-white.png', () => ({
   default: 'entur-white.png',
 }));
+vi.mock('graphiql/style.css', () => ({}));
 
-// The full <GraphiQL> needs Monaco, which doesn't run in jsdom, so the tests
-// render GraphiQL's own sidebar and Run button instead. The provider still
-// loads Monaco in the background: a stub that accepts any call stands in.
-const monacoStub = vi.hoisted(() => {
+// The editors need Monaco, which doesn't run in jsdom. The app's real
+// <GraphiQL> renders around them; a stub that accepts any call stands in for
+// Monaco.
+const monaco = vi.hoisted(() => {
   const stub: object = new Proxy(() => stub, {
     get: (_, key) => (key === 'then' ? undefined : stub),
   });
-  return stub;
+  // A module whose every export is the stub
+  const module = new Proxy(
+    {},
+    {
+      get: (_, key) => (key === 'then' ? undefined : stub),
+      has: (_, key) => key !== 'then',
+    }
+  );
+  return { stub, module };
 });
-vi.mock('monaco-graphql/esm/monaco-editor.js', () => ({
-  editor: monacoStub,
-}));
-vi.mock('monaco-graphql/esm/lite.js', () => ({ initializeMode: monacoStub }));
-vi.mock('monaco-editor/languages/features/json/register', () => ({
-  jsonDefaults: monacoStub,
-}));
+vi.mock('monaco-graphql/esm/monaco-editor.js', () => monaco.module);
+vi.mock('monaco-graphql/esm/lite.js', () => monaco.module);
+vi.mock('monaco-editor/languages/features/json/register', () => monaco.module);
 
 // jsdom has no matchMedia; GraphiQL reads it for the system theme
 window.matchMedia ??= ((query: string) => ({
@@ -53,8 +53,10 @@ const transport = createTransport({
 describe('onboarding targets in GraphiQL', () => {
   const renderGraphiQL = () =>
     render(
-      <GraphiQLProvider transport={transport} plugins={PLUGINS}>
-        <Tooltip.Provider>
+      <GraphiQL
+        transport={transport}
+        plugins={PLUGINS}
+        brand={
           <EnturBrand
             services={[{ id: 'journey-planner-v3', name: 'JP' }]}
             currentServiceId="journey-planner-v3"
@@ -64,10 +66,8 @@ describe('onboarding targets in GraphiQL', () => {
             onEnvironmentChange={vi.fn()}
             onShowTour={vi.fn()}
           />
-          <ExecuteButton />
-          <ActivityRail />
-        </Tooltip.Provider>
-      </GraphiQLProvider>
+        }
+      />
     );
 
   test.each(Object.keys(TARGET_SELECTORS) as TargetId[])(

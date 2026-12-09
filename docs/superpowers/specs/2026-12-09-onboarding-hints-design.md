@@ -145,6 +145,10 @@ the `EnturBrand` slot. Clicking it closes any hint and starts the tour.
 
 Tour steps, in order:
 
+0. **Query editor** (added later, replacing GraphiQL's welcome comment that
+   every example used to open with). "Write GraphQL queries here. Suggestions
+   appear as you type (Ctrl + Space shows them any time), and errors are
+   underlined. Results show on the right."
 1. **Service and environment.** "Pick which Entur API to query, and whether
    to use dev, staging or production."
 2. **Run.** "Run the query to see the result. Shortcut: Ctrl/⌘ + Enter."

@@ -50,6 +50,7 @@ const trip = {
 
 // The elements GraphiQL and EnturBrand render, as the onboarding finds them
 const PAGE = `
+  <section aria-label="Operation Editor"></section>
   <button data-tour="service">Service</button>
   <button aria-label="Run operation">Run</button>
   <button aria-label="Show tour">?</button>
@@ -204,23 +205,23 @@ describe('Map hint', () => {
 });
 
 describe('Tour', () => {
-  test('walks through all five steps, then retires both hints', async () => {
+  test('walks through all six steps, then retires both hints', async () => {
     const onTourClose = vi.fn();
     setup({ tourOpen: true, onTourClose });
 
     const dialog = screen.getByRole('dialog', { name: 'Tour' });
-    expect(dialog).toHaveTextContent('1 of 5');
+    expect(dialog).toHaveTextContent('1 of 6');
     expect(dialog).toHaveTextContent(
-      'Pick which Entur API to query, and whether to use dev, staging or production.'
+      'Write GraphQL queries here. Suggestions appear as you type (Ctrl + Space shows them any time), and errors are underlined. Results show on the right.'
     );
     expect(
       screen.queryByRole('button', { name: 'Back' })
     ).not.toBeInTheDocument();
 
-    for (let step = 2; step <= 5; step++) {
+    for (let step = 2; step <= 6; step++) {
       await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-      expect(screen.getByRole('dialog')).toHaveTextContent(`${step} of 5`);
-      if (step === 4) {
+      expect(screen.getByRole('dialog')).toHaveTextContent(`${step} of 6`);
+      if (step === 5) {
         expect(screen.getByRole('dialog')).toHaveTextContent(
           'Draws trips, service journeys, flexible areas and vehicles from the last result.'
         );
@@ -241,15 +242,15 @@ describe('Tour', () => {
     setup({ tourOpen: true });
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('1 of 5');
+    expect(screen.getByRole('dialog')).toHaveTextContent('1 of 6');
   });
 
   test('skips a step whose target is missing', () => {
-    page.querySelector('[data-tour="service"]')?.remove();
+    page.querySelector('[aria-label="Operation Editor"]')?.remove();
     setup({ tourOpen: true });
-    expect(screen.getByRole('dialog')).toHaveTextContent('1 of 4');
+    expect(screen.getByRole('dialog')).toHaveTextContent('1 of 5');
     expect(screen.getByRole('dialog')).toHaveTextContent(
-      'Run the query to see the result. Shortcut: Ctrl + Enter.'
+      'Pick which Entur API to query, and whether to use dev, staging or production.'
     );
   });
 
@@ -282,6 +283,8 @@ describe('Tour', () => {
 
   test("follows a step's button when GraphiQL replaces it", async () => {
     setup({ tourOpen: true });
+    // To the Run step
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
 
     const old = page.querySelector('[aria-label="Run operation"]')!;
@@ -292,11 +295,13 @@ describe('Tour', () => {
     await waitFor(() =>
       expect(replacement).toHaveAttribute('data-tour-active')
     );
-    expect(screen.getByRole('dialog')).toHaveTextContent('2 of 5');
+    expect(screen.getByRole('dialog')).toHaveTextContent('3 of 6');
   });
 
   test("moves on when the current step's button disappears", async () => {
     setup({ tourOpen: true });
+    // To the Run step
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
 
     page.querySelector('[aria-label="Run operation"]')!.remove();

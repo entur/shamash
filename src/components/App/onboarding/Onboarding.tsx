@@ -8,7 +8,7 @@ import React, {
 import { isMacOs, useGraphiQL } from '@graphiql/react';
 import { hasMapData } from '../../MapView/mapData';
 import { MAP_PLUGIN } from '../plugins';
-import { Callout } from './Callout';
+import { Callout, type Placement } from './Callout';
 import { HINT_IDS, type HintId, type OnboardingStore } from './onboardingStore';
 import { findTarget, type TargetId } from './targets';
 import styles from './Callout.module.css';
@@ -17,7 +17,7 @@ const SHORTCUT = `${isMacOs ? '⌘' : 'Ctrl'} + Enter`;
 
 const HINTS: Record<
   HintId,
-  { target: TargetId; placement: 'bottom' | 'right'; text: string }
+  { target: TargetId; placement: Placement; text: string }
 > = {
   run: {
     target: 'run',
@@ -59,9 +59,14 @@ const useDomChanges = (watching: boolean) => {
 
 const TOUR_STEPS: {
   target: TargetId;
-  placement: 'bottom' | 'right';
+  placement: Placement;
   text: string;
 }[] = [
+  {
+    target: 'editor',
+    placement: 'right-start',
+    text: 'Write GraphQL queries here. Suggestions appear as you type (Ctrl + Space shows them any time), and errors are underlined. Results show on the right.',
+  },
   {
     target: 'service',
     placement: 'bottom',

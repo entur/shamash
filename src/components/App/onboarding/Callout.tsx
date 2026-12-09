@@ -20,7 +20,7 @@ import styles from './Callout.module.css';
 
 interface CalloutProps {
   target: HTMLElement;
-  placement: 'bottom' | 'right';
+  placement: Placement;
   /** A hint sits beside the page; a tour step is a dialog that takes focus. */
   variant: 'hint' | 'tour';
   /** Accessible name for the tour dialog; unused for hints. */
@@ -32,6 +32,10 @@ interface CalloutProps {
   /** Buttons under the text. */
   footer?: React.ReactNode;
 }
+
+// Beside the sidebar ('right'), or beside the top of something tall, such as
+// the editor ('right-start')
+export type Placement = 'bottom' | 'right' | 'right-start';
 
 // For each side the card can sit on: which edge the arrow sits on, and how
 // to turn it so its visible corner points at the target
@@ -112,7 +116,7 @@ export const Callout: React.FC<CalloutProps> = ({
       offset(10),
       // Cards beside the sidebar stay on its right: it sits at the screen's
       // left edge, so the other side is off screen
-      flip({ mainAxis: placement !== 'right' }),
+      flip({ mainAxis: !placement.startsWith('right') }),
       shift({ padding: 8 }),
       // Never wider than the screen allows, so no text is cut off
       size({
