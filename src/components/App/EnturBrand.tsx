@@ -1,9 +1,10 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   ChevronDownIcon,
   DropdownMenu,
   SettingsDialog,
   SettingsIcon,
+  isMacOs,
   useGraphiQLSettings,
 } from '@graphiql/react';
 import whiteLogo from '../../static/images/entur-white.png';
@@ -46,6 +47,22 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
   const hintId = useId();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
+
+  // GraphiQL opens its own copy of the dialog on Cmd/Ctrl + , and returns
+  // focus to its hidden gear. Take the shortcut first, so focus comes back
+  // to the button above.
+  useEffect(() => {
+    const openSettings = (event: KeyboardEvent) => {
+      if ((isMacOs ? event.metaKey : event.ctrlKey) && event.key === ',') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setSettingsOpen(true);
+      }
+    };
+    window.addEventListener('keydown', openSettings, { capture: true });
+    return () =>
+      window.removeEventListener('keydown', openSettings, { capture: true });
+  }, []);
   const serviceLabel =
     services.find((s) => s.id === currentServiceId)?.name ?? currentServiceId;
   const envLabel = ENVIRONMENTS.find((e) => e.id === environment)?.label;
@@ -123,8 +140,7 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
       </DropdownMenu>
 
       {/* GraphiQL's own gear sits at the foot of the plugin rail, where it's
-          easy to miss; custom.css hides that one. Its Ctrl/Cmd + , shortcut
-          still opens GraphiQL's copy of the same dialog. */}
+          easy to miss; custom.css hides that one. */}
       <button
         ref={settingsButtonRef}
         type="button"
