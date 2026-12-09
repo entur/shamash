@@ -35,11 +35,11 @@ variables.
   transitively). No other new dependency.
 - Copy is fixed by the spec:
   - Run hint: `Run the query here to see the result. Shortcut: Ctrl/⌘ + Enter.`
-  - Map hint: `See the trips and stops from this result on a map.`
+  - Map hint: `See this result on a map.`
   - Tour 1 (service): `Pick which Entur API to query, and whether to use dev, staging or production.`
   - Tour 2 (run): `Run the query to see the result. Shortcut: Ctrl/⌘ + Enter.`
   - Tour 3 (examples): `Ready-made queries for this API. Opening one replaces the current query.`
-  - Tour 4 (map): `Shows trips, stops and coordinates from the last result.`
+  - Tour 4 (map): `Draws trips, service journeys, flexible areas and vehicles from the last result.`
   - Tour 5 (findId): `Find the ID of a stop place, quay or other place to use in your query.`
   - Show `⌘` on macOS and `Ctrl` elsewhere (`isMacOs` from `@graphiql/react`),
     rather than the literal `Ctrl/⌘`.

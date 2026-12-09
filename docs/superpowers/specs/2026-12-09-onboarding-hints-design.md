@@ -9,7 +9,7 @@ New users don't discover three things:
 
 1. **Run.** Without it they never see a result. GraphiQL 6 moved it from the
    query editor to the top bar, so returning users miss it too.
-2. **Map.** The sidebar panel that draws trips, stops and coordinates from the
+2. **Map.** The sidebar panel that draws trips, service journeys, flexible areas and vehicles from the
    last response.
 3. **Search for ID.** The sidebar panel that finds stop place, quay and other
    IDs to paste into queries.
@@ -132,7 +132,8 @@ Map panel has never been opened and the Map hint has never been dismissed.
 "Something to draw" reuses the map's own check: `getMapData` and
 `hasFeatures` in `src/components/MapView/index.tsx`, moved to a small shared
 module so the hint does not load MapLibre. Points at the Map icon:
-"See the trips and stops from this result on a map."
+"See this result on a map." (It only shows when the map has something to
+draw. The map does not draw stop places or quays.)
 It retires when the Map panel opens, × is clicked, or after 3 visits.
 
 Search for ID has no natural moment for a hint. The tour covers it.
@@ -149,7 +150,8 @@ Tour steps, in order:
 2. **Run.** "Run the query to see the result. Shortcut: Ctrl/⌘ + Enter."
 3. **Examples.** "Ready-made queries for this API. Opening one replaces the
    current query."
-4. **Map.** "Shows trips, stops and coordinates from the last result."
+4. **Map.** "Draws trips, service journeys, flexible areas and vehicles from the
+   last result."
 5. **Search for ID.** "Find the ID of a stop place, quay or other place to
    use in your query."
 

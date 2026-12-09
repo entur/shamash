@@ -32,7 +32,7 @@ vi.mock('../../MapView/mapData', async (importOriginal) => {
 
 const RUN_TEXT =
   'Run the query here to see the result. Shortcut: Ctrl + Enter.';
-const MAP_TEXT = 'See the trips and stops from this result on a map.';
+const MAP_TEXT = 'See this result on a map.';
 
 const trip = {
   data: {
@@ -197,6 +197,11 @@ describe('Tour', () => {
     for (let step = 2; step <= 5; step++) {
       await userEvent.click(screen.getByRole('button', { name: 'Next' }));
       expect(screen.getByRole('dialog')).toHaveTextContent(`${step} of 5`);
+      if (step === 4) {
+        expect(screen.getByRole('dialog')).toHaveTextContent(
+          'Draws trips, service journeys, flexible areas and vehicles from the last result.'
+        );
+      }
     }
     expect(screen.getByRole('dialog')).toHaveTextContent(
       'Find the ID of a stop place, quay or other place to use in your query.'

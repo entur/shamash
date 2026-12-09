@@ -29,7 +29,7 @@ const HINTS: Record<
   map: {
     target: 'map',
     placement: 'right',
-    text: 'See the trips and stops from this result on a map.',
+    text: 'See this result on a map.',
   },
 };
 
@@ -56,7 +56,7 @@ const TOUR_STEPS: {
   {
     target: 'map',
     placement: 'right',
-    text: 'Shows trips, stops and coordinates from the last result.',
+    text: 'Draws trips, service journeys, flexible areas and vehicles from the last result.',
   },
   {
     target: 'findId',

@@ -70,6 +70,17 @@ describe('ExamplesPanel', () => {
 });
 
 describe('MapPanel', () => {
+  // Stop places and quays are not drawn, so the subtitle must not promise them
+  test('says what the map can draw', () => {
+    renderWith(<MapPanel />, {});
+
+    expect(
+      screen.getByText(
+        'Draws trips, service journeys, flexible areas and vehicles from the last response.'
+      )
+    ).toBeInTheDocument();
+  });
+
   test('asks for a query before there is a response', () => {
     renderWith(<MapPanel />, {});
 
