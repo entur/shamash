@@ -9,7 +9,7 @@ import { isMacOs, useGraphiQL } from '@graphiql/react';
 import { hasMapData } from '../../MapView/mapData';
 import { MAP_PLUGIN } from '../plugins';
 import { Callout, type Placement } from './Callout';
-import { HINT_IDS, type HintId, type OnboardingStore } from './onboardingStore';
+import type { HintId, OnboardingStore } from './onboardingStore';
 import { findTarget, type TargetId } from './targets';
 import styles from './Callout.module.css';
 
@@ -166,7 +166,9 @@ export const Onboarding: React.FC<OnboardingProps> = ({
       !active ||
       active === document.body ||
       active.closest('[role="dialog"][aria-label="Tour"]') !== null;
-    HINT_IDS.forEach((id) => store.retire(id));
+    // The tour has shown where Run is. The Map hint stays: it comes when a
+    // result can be drawn, which the tour can't show.
+    store.retire('run');
     storeChanged();
     onTourClose();
     if (focusInTour) {

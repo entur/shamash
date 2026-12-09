@@ -159,8 +159,10 @@ Tour steps, in order:
 5. **Search for ID.** "Find the ID of a stop place, quay or other place to
    use in your query."
 
-The tour does not start by itself. Finishing or closing the tour also marks
-both hints as seen.
+The tour does not start by itself. Finishing or closing the tour retires the
+Run hint. It leaves the Map hint, which comes when a result can be drawn: a
+moment the tour can't show. (Changed after first use: the tour used to retire
+both hints.)
 
 ### What is remembered
 

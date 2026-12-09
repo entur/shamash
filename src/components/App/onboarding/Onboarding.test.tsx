@@ -205,7 +205,7 @@ describe('Map hint', () => {
 });
 
 describe('Tour', () => {
-  test('walks through all six steps, then retires both hints', async () => {
+  test('walks through all six steps, then retires the Run hint only', async () => {
     const onTourClose = vi.fn();
     setup({ tourOpen: true, onTourClose });
 
@@ -234,7 +234,8 @@ describe('Tour', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onTourClose).toHaveBeenCalledTimes(1);
     expect(store.canShow('run')).toBe(false);
-    expect(store.canShow('map')).toBe(false);
+    // The Map hint comes when a result can be drawn, which the tour can't show
+    expect(store.canShow('map')).toBe(true);
     expect(screen.getByRole('button', { name: 'Show tour' })).toHaveFocus();
   });
 
@@ -254,7 +255,7 @@ describe('Tour', () => {
     );
   });
 
-  test('hides a showing hint, which does not come back afterwards', async () => {
+  test('hides a showing hint; afterwards Run stays retired but Map can still show', async () => {
     const onTourClose = vi.fn();
     const { update } = setup({ onTourClose });
     expect(await screen.findByText(RUN_TEXT)).toBeInTheDocument();
@@ -265,8 +266,9 @@ describe('Tour', () => {
     await userEvent.keyboard('{Escape}');
     expect(onTourClose).toHaveBeenCalledTimes(1);
     update({ tourOpen: false, response: trip });
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await screen.findByText(MAP_TEXT)).toBeInTheDocument();
+    expect(screen.queryByText(RUN_TEXT)).not.toBeInTheDocument();
   });
 
   test('leaves focus where the user moved it when the tour closes', async () => {
