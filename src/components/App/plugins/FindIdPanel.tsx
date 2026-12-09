@@ -37,7 +37,7 @@ const FindIdPanel = () => {
     id: string;
     status: CopyStatus;
   } | null>(null);
-  const latestQuery = useRef('');
+  const latestRequest = useRef(0);
   const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -51,7 +51,9 @@ const FindIdPanel = () => {
 
   const onQueryChange = (value: string) => {
     setQuery(value);
-    latestQuery.current = value;
+    // Each keystroke starts a new request; answers to earlier ones are
+    // dropped, even when the user has typed their way back to the same text
+    const request = ++latestRequest.current;
     clearTimeout(searchTimer.current);
 
     if (!value.trim()) {
@@ -62,15 +64,14 @@ const FindIdPanel = () => {
 
     setSearch({ status: 'searching', query: value });
     searchTimer.current = setTimeout(() => {
-      // Answers to queries the user has already typed past are dropped
       service.getFeatures(value, undefined, { limit: 8 }).then(
         (features) => {
-          if (value !== latestQuery.current) return;
+          if (request !== latestRequest.current) return;
           setResults(features);
           setSearch({ status: 'done', query: value });
         },
         () => {
-          if (value !== latestQuery.current) return;
+          if (request !== latestRequest.current) return;
           setResults([]);
           setSearch({ status: 'failed', query: value });
         }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import FindIdPanel from './FindIdPanel';
@@ -70,6 +70,31 @@ describe('FindIdPanel', () => {
       await screen.findByText(/Couldn't reach the geocoder/)
     ).toBeInTheDocument();
     expect(screen.queryByText(/No matches/)).not.toBeInTheDocument();
+  });
+
+  test('ignores a late answer to an earlier search for the same text', async () => {
+    const pending: {
+      resolve: (v: unknown) => void;
+      reject: (e: unknown) => void;
+    }[] = [];
+    getFeatures.mockImplementation(
+      () => new Promise((resolve, reject) => pending.push({ resolve, reject }))
+    );
+    const user = await search('Oslo');
+    await waitFor(() => expect(getFeatures).toHaveBeenCalledTimes(1));
+    await user.type(screen.getByLabelText(/Search for a stop place/), ' S');
+    await waitFor(() => expect(getFeatures).toHaveBeenCalledTimes(2));
+    await user.type(
+      screen.getByLabelText(/Search for a stop place/),
+      '{Backspace}{Backspace}'
+    );
+    await waitFor(() => expect(getFeatures).toHaveBeenCalledTimes(3));
+
+    await act(async () => pending[2].resolve([feature]));
+    await act(async () => pending[0].reject(new Error('timeout')));
+
+    expect(screen.getByText('Jernbanetorget, Oslo')).toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't reach the geocoder/)).toBeNull();
   });
 
   test('copies the ID of a clicked result', async () => {
