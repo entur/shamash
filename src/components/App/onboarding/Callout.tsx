@@ -68,11 +68,12 @@ export const Callout: React.FC<CalloutProps> = ({
     ],
   });
 
+  // Marks the target: a highlight ring for a tour step, a pulse for a hint
   useLayoutEffect(() => {
-    if (!isTour) return;
-    target.setAttribute('data-tour-active', '');
-    cardRef.current?.focus();
-    return () => target.removeAttribute('data-tour-active');
+    const marker = isTour ? 'data-tour-active' : 'data-hint-target';
+    target.setAttribute(marker, '');
+    if (isTour) cardRef.current?.focus();
+    return () => target.removeAttribute(marker);
   }, [isTour, target]);
 
   useEffect(() => {
@@ -101,7 +102,7 @@ export const Callout: React.FC<CalloutProps> = ({
         cardRef.current = node;
         refs.setFloating(node);
       }}
-      className={styles.callout}
+      className={`${styles.callout} ${isTour ? '' : styles.hint}`}
       style={floatingStyles}
       {...(isTour
         ? { role: 'dialog', 'aria-label': label, tabIndex: -1 }

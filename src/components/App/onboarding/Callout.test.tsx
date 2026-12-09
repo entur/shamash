@@ -96,6 +96,27 @@ describe('Callout', () => {
     target.remove();
   });
 
+  test('a hint marks its target while it shows, without the tour highlight', () => {
+    const target = addTarget();
+
+    const { unmount } = render(
+      <Callout
+        target={target}
+        placement="right"
+        variant="hint"
+        onClose={vi.fn()}
+      >
+        Text
+      </Callout>
+    );
+
+    expect(target).toHaveAttribute('data-hint-target');
+    expect(target).not.toHaveAttribute('data-tour-active');
+    unmount();
+    expect(target).not.toHaveAttribute('data-hint-target');
+    target.remove();
+  });
+
   test('shows nothing when its target has left the page', () => {
     const target = addTarget();
     target.remove();

@@ -12,8 +12,32 @@
   box-shadow: var(--shadow-popover);
   color: oklch(var(--fg-default));
   font-family: var(--font-family);
-  font-size: var(--font-size-body);
+  font-size: calc(var(--font-size-body) + 1px);
   line-height: 1.45;
+}
+
+/* Hints stand out from GraphiQL's panels: accent card, text in the page
+   colour (dark on the light dark-theme blue, white on the light-theme blue) */
+.hint,
+.hint .arrow {
+  border-color: oklch(var(--accent-blue));
+  background: oklch(var(--accent-blue));
+}
+
+.hint {
+  color: oklch(var(--bg-canvas));
+  font-weight: var(--font-weight-medium, 500);
+}
+
+.hint .close {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.hint .close:hover {
+  background: oklch(var(--bg-canvas) / 0.15);
+  color: inherit;
+  opacity: 1;
 }
 
 .callout:focus-visible {
@@ -105,4 +129,26 @@
 
 .secondary:hover {
   background: oklch(var(--bg-subtle));
+}
+
+/* The element a hint points at pulses gently */
+:global([data-hint-target]) {
+  border-radius: var(--radius-sm);
+  animation: onboarding-pulse 1.6s ease-out infinite;
+}
+
+@keyframes onboarding-pulse {
+  0% {
+    box-shadow: 0 0 0 0 oklch(var(--accent-blue) / 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 8px oklch(var(--accent-blue) / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global([data-hint-target]) {
+    animation: none;
+    box-shadow: 0 0 0 2px oklch(var(--accent-blue));
+  }
 }
