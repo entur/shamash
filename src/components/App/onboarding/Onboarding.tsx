@@ -1,4 +1,10 @@
-import React, { useEffect, useReducer, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useState,
+} from 'react';
 import { isMacOs, useGraphiQL } from '@graphiql/react';
 import { hasMapData } from '../../MapView/mapData';
 import { MAP_PLUGIN } from '../plugins';
@@ -6,6 +12,8 @@ import { Callout } from './Callout';
 import type { HintId, OnboardingStore } from './onboardingStore';
 import { findTarget, type TargetId } from './targets';
 import styles from './Callout.module.css';
+
+const HINT_IDS: HintId[] = ['run', 'map'];
 
 const SHORTCUT = `${isMacOs ? '⌘' : 'Ctrl'} + Enter`;
 
@@ -103,10 +111,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({
     }
   }, [mapOpen, store]);
 
+  // App re-renders on every keystroke; the check decodes every polyline
+  const mappable = useMemo(() => hasMapData(response), [response]);
+
   const pickHint = (): HintId | null => {
     if (tourOpen || !editorReady) return null;
     if (store.canShow('run') && !ranQuery) return 'run';
-    if (store.canShow('map') && !mapOpen && hasMapData(response)) return 'map';
+    if (store.canShow('map') && !mapOpen && mappable) return 'map';
     return null;
   };
   const hint = pickHint();
@@ -117,13 +128,23 @@ export const Onboarding: React.FC<OnboardingProps> = ({
     if (shownHint) store.recordShown(shownHint);
   }, [shownHint, store]);
 
-  const closeTour = () => {
-    retire('run', 'map');
+  const closeTour = useCallback(() => {
+    // Back to "?" only if focus was still in the tour, not if the user had
+    // moved on to the editor or elsewhere
+    const active = document.activeElement;
+    const focusInTour =
+      !active ||
+      active === document.body ||
+      active.closest('[role="dialog"][aria-label="Tour"]') !== null;
+    HINT_IDS.forEach((id) => store.retire(id));
+    storeChanged();
     onTourClose();
-    document
-      .querySelector<HTMLElement>('button[aria-label="Show tour"]')
-      ?.focus();
-  };
+    if (focusInTour) {
+      document
+        .querySelector<HTMLElement>('button[aria-label="Show tour"]')
+        ?.focus();
+    }
+  }, [onTourClose, store]);
 
   if (tourOpen) return <Tour onClose={closeTour} />;
   if (!shownHint || !hintTarget) return null;

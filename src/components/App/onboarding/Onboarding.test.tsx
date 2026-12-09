@@ -18,6 +18,18 @@ vi.mock('@graphiql/react', async (importOriginal) => ({
   isMacOs: false,
 }));
 
+const mapData = vi.hoisted(() => ({ calls: 0 }));
+vi.mock('../../MapView/mapData', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../MapView/mapData')>();
+  return {
+    ...actual,
+    hasMapData: (response: unknown) => {
+      mapData.calls++;
+      return actual.hasMapData(response);
+    },
+  };
+});
+
 const RUN_TEXT =
   'Run the query here to see the result. Shortcut: Ctrl + Enter.';
 const MAP_TEXT = 'See the trips and stops from this result on a map.';
@@ -149,6 +161,16 @@ describe('Map hint', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  test('checks a response for map data once, not on every re-render', () => {
+    const { update } = setup();
+    update({ response: trip });
+    const calls = mapData.calls;
+    // App re-renders on every keystroke in the editor
+    update({});
+    update({});
+    expect(mapData.calls).toBe(calls);
+  });
+
   test('only one hint shows at a time', () => {
     const { update } = setup();
     expect(screen.getAllByRole('status')).toHaveLength(1);
@@ -216,5 +238,17 @@ describe('Tour', () => {
     update({ tourOpen: false, response: trip });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('leaves focus where the user moved it when the tour closes', async () => {
+    const onTourClose = vi.fn();
+    setup({ tourOpen: true, onTourClose });
+    const input = document.createElement('input');
+    page.append(input);
+    input.focus();
+
+    await userEvent.keyboard('{Escape}');
+    expect(onTourClose).toHaveBeenCalledTimes(1);
+    expect(input).toHaveFocus();
   });
 });

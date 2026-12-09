@@ -85,8 +85,20 @@ export function createOnboardingStore(
     HINT_IDS.filter((id) => read(session, sessionKey(id)) !== null)
   );
 
+  // Another tab may have written since this page loaded: merge with what is
+  // stored, so a hint retired there is never brought back from here
   const update = (id: HintId, patch: HintState) => {
     state[id] = { ...state[id], ...patch };
+    const stored = parse(read(local, KEY));
+    for (const hintId of HINT_IDS) {
+      const ours = state[hintId];
+      const theirs = stored[hintId];
+      if (!ours && !theirs) continue;
+      state[hintId] = {
+        retired: Boolean(ours?.retired || theirs?.retired),
+        visits: Math.max(ours?.visits ?? 0, theirs?.visits ?? 0),
+      };
+    }
     write(local, KEY, JSON.stringify(state));
   };
 

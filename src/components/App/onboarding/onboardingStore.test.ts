@@ -76,4 +76,17 @@ describe('createOnboardingStore', () => {
     expect(store.canShow('run')).toBe(false);
     expect(store.canShow('map')).toBe(true);
   });
+
+  test('a hint retired in another tab stays retired when this tab writes', () => {
+    const local = createInMemoryStorage();
+    const tabA = createOnboardingStore(local, createInMemoryStorage());
+    const tabB = createOnboardingStore(local, createInMemoryStorage());
+
+    tabA.retire('map');
+    tabB.retire('run');
+
+    const later = createOnboardingStore(local, createInMemoryStorage());
+    expect(later.canShow('map')).toBe(false);
+    expect(later.canShow('run')).toBe(false);
+  });
 });

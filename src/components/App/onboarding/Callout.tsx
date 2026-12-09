@@ -32,6 +32,9 @@ const ARROW = {
   right: { edge: 'left', rotate: -45 },
 } as const;
 
+const ESCAPE_OWNERS =
+  '.monaco-editor, [role="menu"], [role="listbox"], [role="dialog"]';
+
 /** A small card pointing at an element on the page, for hints and tour steps. */
 export const Callout: React.FC<CalloutProps> = ({
   target,
@@ -75,7 +78,13 @@ export const Callout: React.FC<CalloutProps> = ({
   useEffect(() => {
     if (!isTour) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // The tour isn't modal: Escape that closes the editor's suggestions, a
+      // menu or a dialog belongs to them
+      const from = event.target instanceof Element ? event.target : null;
+      const inCallout = from !== null && cardRef.current?.contains(from);
+      if (!inCallout && from?.closest(ESCAPE_OWNERS)) return;
+      onClose();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);

@@ -1,7 +1,8 @@
 /* Rendered inside GraphiQL's container, so it uses GraphiQL's design tokens. */
 
 .callout {
-  z-index: 100;
+  /* Above the editors, below GraphiQL's dialogs (10) */
+  z-index: 5;
   width: max-content;
   max-width: 280px;
   padding: var(--px-12);

@@ -113,4 +113,44 @@ describe('Callout', () => {
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
+
+  test.each([
+    [
+      'another widget already handled it',
+      (target: HTMLElement) => {
+        target.addEventListener('keydown', (event) => event.preventDefault());
+        target.focus();
+      },
+    ],
+    [
+      'it was pressed in a menu',
+      () => {
+        const menu = document.createElement('div');
+        menu.setAttribute('role', 'menu');
+        const item = document.createElement('button');
+        menu.append(item);
+        document.body.append(menu);
+        item.focus();
+      },
+    ],
+  ])('Escape does not end the tour when %s', async (_, focusElsewhere) => {
+    const target = addTarget();
+    const onClose = vi.fn();
+    render(
+      <Callout
+        target={target}
+        placement="bottom"
+        variant="tour"
+        label="Tour"
+        onClose={onClose}
+      >
+        Text
+      </Callout>
+    );
+
+    focusElsewhere(target);
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    target.remove();
+  });
 });
