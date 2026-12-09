@@ -9,6 +9,9 @@ const settings = vi.hoisted(() => ({ resolvedTheme: 'light' }));
 vi.mock('@graphiql/react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@graphiql/react')>()),
   useGraphiQLSettings: () => settings,
+  // The real dialog needs GraphiQL around it; targets.test.tsx covers that
+  SettingsDialog: ({ open }: { open: boolean }) =>
+    open ? <div role="dialog" aria-label="Settings" /> : null,
 }));
 vi.mock('../../static/images/entur.png', () => ({ default: 'entur.png' }));
 vi.mock('../../static/images/entur-white.png', () => ({
@@ -29,6 +32,7 @@ const renderBrand = (props: Partial<React.ComponentProps<typeof EnturBrand>>) =>
       environment="dev"
       isLocal={false}
       onEnvironmentChange={vi.fn()}
+      onShowTour={vi.fn()}
       {...props}
     />
   );
@@ -65,7 +69,9 @@ describe('EnturBrand', () => {
     const pill = screen.getByRole('button', {
       name: 'Environment: Local · Dev',
     });
-    expect(pill.dataset.env).toBe('local');
+    // Coloured by the backend, so local against prod still shows prod
+    expect(pill.dataset.env).toBe('dev');
+    expect(pill).toHaveAttribute('data-local');
 
     await userEvent.click(pill);
     const prod = await screen.findByRole('menuitemradio', { name: /Prod/ });
@@ -128,5 +134,32 @@ describe('EnturBrand', () => {
 
     expect(onServiceChange).not.toHaveBeenCalled();
     expect(onEnvironmentChange).not.toHaveBeenCalled();
+  });
+
+  test('labels the tour button so it reads as more than a symbol', () => {
+    renderBrand({});
+    expect(screen.getByRole('button', { name: 'Show tour' })).toHaveTextContent(
+      'Tour'
+    );
+  });
+
+  test('opens the tour from the "?" button', async () => {
+    const onShowTour = vi.fn();
+    renderBrand({ onShowTour });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show tour' }));
+    expect(onShowTour).toHaveBeenCalledTimes(1);
+  });
+
+  test('opens the settings from a labelled button', async () => {
+    renderBrand({});
+    const button = screen.getByRole('button', { name: 'Settings' });
+    expect(button).toHaveTextContent('Settings');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await userEvent.click(button);
+    expect(
+      screen.getByRole('dialog', { name: 'Settings' })
+    ).toBeInTheDocument();
   });
 });

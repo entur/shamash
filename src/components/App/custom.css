@@ -32,3 +32,8 @@ body {
 .graphiql-loading {
   padding: 24px;
 }
+
+/* Settings opens from the top bar instead (EnturBrand) */
+.graphiql-container .graphiql-activity-rail-settings {
+  display: none;
+}

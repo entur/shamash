@@ -41,7 +41,7 @@ export const MapPanel = () => {
     <section className={`graphiql-side-panel-content ${styles.panel}`}>
       <PanelHeader
         title="Map"
-        subtitle="Shows trips, stops and coordinates from the last response."
+        subtitle="Draws trips, service journeys, flexible areas and vehicles from the last response."
       />
       {response ? (
         <div className={styles.map}>

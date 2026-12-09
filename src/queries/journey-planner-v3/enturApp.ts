@@ -1,8 +1,7 @@
 import { toISOStringWithTimezone } from '../../utils/time';
 
 const query = {
-  query: `
-# Comprehensive trip query (Entur app style)
+  query: `# Comprehensive trip query (Entur app style)
 #
 # This is a full-featured trip planning query similar to what the Entur
 # app uses. It demonstrates the complete set of fields available for

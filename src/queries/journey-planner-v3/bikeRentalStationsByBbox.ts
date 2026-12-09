@@ -1,21 +1,5 @@
 const query = {
-  query: `
-# Welcome to GraphiQL
-##################
-# GraphiQL is an in-browser IDE for writing, validating, and
-# testing GraphQL queries.
-#
-# Type queries into this side of the screen, and you will
-# see intelligent typeaheads aware of the current GraphQL type schema and
-# live syntax and validation errors highlighted within the text.
-#
-# To bring up the auto-complete at any point, just press Ctrl-Space.
-#
-# Press the run button above, or Cmd-Enter to execute the query, and the result
-# will appear in the pane to the right.
-#
-#
-################## Find bike rental stations in a geographic area
+  query: `################## Find bike rental stations in a geographic area
 #
 # This query returns all bike rental (city bike) stations within a
 # rectangular bounding box defined by latitude/longitude coordinates.

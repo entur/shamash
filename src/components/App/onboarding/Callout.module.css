@@ -1,0 +1,145 @@
+/* Rendered inside GraphiQL's container, so it uses GraphiQL's design tokens.
+   Hints and tour steps stand out from GraphiQL's panels: an accent card with
+   text in the page colour, which is dark on the dark theme's light blue and
+   white on the light theme's dark blue. */
+
+.callout {
+  /* Above the editors, below GraphiQL's dialogs (10) */
+  z-index: 5;
+  width: max-content;
+  /* Callout narrows this further on small screens */
+  max-width: 280px;
+  padding: var(--px-12);
+  border: 1px solid oklch(var(--accent-blue));
+  border-radius: var(--radius-md);
+  background: oklch(var(--accent-blue));
+  box-shadow: var(--shadow-popover);
+  color: oklch(var(--bg-canvas));
+  font-family: var(--font-family);
+  font-size: calc(var(--font-size-body) + 1px);
+  font-weight: var(--font-weight-medium, 500);
+  line-height: 1.45;
+}
+
+.callout:focus-visible {
+  outline: 2px solid oklch(var(--accent-blue));
+  outline-offset: 2px;
+}
+
+/* Buttons on the blue card get a ring in the page colour, which stands out
+   against the blue */
+.callout button:focus-visible {
+  outline: 2px solid oklch(var(--bg-canvas));
+  outline-offset: 2px;
+}
+
+.arrow {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 1px solid oklch(var(--accent-blue));
+  background: oklch(var(--accent-blue));
+  /* One corner shows; Callout turns it towards the target */
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.body {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--px-8);
+}
+
+.text {
+  margin: 0;
+}
+
+.close {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px -6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: oklch(var(--bg-canvas) / 0.15);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--px-8);
+  margin-top: var(--px-12);
+}
+
+.counter {
+  margin-right: auto;
+  font-size: var(--font-size-caption, 12px);
+}
+
+.primary,
+.secondary {
+  height: 26px;
+  padding: 0 var(--px-8);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+/* Reversed out of the card: page-colour button, blue text */
+.primary {
+  border: 1px solid oklch(var(--bg-canvas));
+  background: oklch(var(--bg-canvas));
+  color: oklch(var(--accent-blue));
+  font-weight: 600;
+}
+
+.secondary {
+  border: 1px solid oklch(var(--bg-canvas));
+  background: none;
+  color: inherit;
+}
+
+.secondary:hover {
+  background: oklch(var(--bg-canvas) / 0.15);
+}
+
+/* The element a tour step points at */
+:global([data-tour-active]) {
+  outline: 2px solid oklch(var(--accent-blue));
+  outline-offset: 2px;
+}
+
+/* The element a hint points at pulses three times, under the five seconds
+   after which moving content must be pausable */
+:global([data-hint-target]) {
+  animation: onboarding-pulse 1.6s ease-out 3;
+}
+
+@keyframes onboarding-pulse {
+  0% {
+    box-shadow: 0 0 0 0 oklch(var(--accent-blue) / 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 8px oklch(var(--accent-blue) / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global([data-hint-target]) {
+    animation: none;
+    box-shadow: 0 0 0 2px oklch(var(--accent-blue));
+  }
+}
