@@ -6,6 +6,7 @@
   "dependencies": {
     "@apollo/client": "4.3.9",
     "@entur/tokens": "4.4.0",
+    "@floating-ui/react-dom": "2.1.6",
     "@graphiql/react": "1.1.0",
     "@graphiql/toolkit": "1.0.1",
     "@mapbox/polyline": "1.2.1",

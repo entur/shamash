@@ -1,0 +1,74 @@
+/* Rendered inside GraphiQL's container, so it uses GraphiQL's design tokens. */
+
+.callout {
+  z-index: 20;
+  width: max-content;
+  max-width: 280px;
+  padding: var(--px-12);
+  border: 1px solid oklch(var(--border-default));
+  border-radius: var(--radius-md);
+  background: oklch(var(--bg-default));
+  box-shadow: 0 6px 24px oklch(0 0 0 / 0.18);
+  color: oklch(var(--fg-default));
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+  line-height: 1.45;
+}
+
+.callout:focus-visible {
+  outline: 2px solid oklch(var(--accent-blue));
+  outline-offset: 2px;
+}
+
+.arrow {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 1px solid oklch(var(--border-default));
+  background: oklch(var(--bg-default));
+  /* One corner shows; Callout turns it towards the target */
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.body {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--px-8);
+}
+
+.text {
+  margin: 0;
+}
+
+.close {
+  flex-shrink: 0;
+  margin: -4px -4px 0 0;
+  padding: 0 var(--px-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: oklch(var(--fg-subtle));
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: oklch(var(--bg-subtle));
+  color: oklch(var(--fg-default));
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--px-8);
+  margin-top: var(--px-12);
+}
+
+/* The element a tour step points at */
+:global([data-tour-active]) {
+  outline: 2px solid oklch(var(--accent-blue));
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
