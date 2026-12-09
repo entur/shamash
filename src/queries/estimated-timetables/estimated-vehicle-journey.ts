@@ -1,6 +1,5 @@
 const query = {
-  query: `
-  ################### Example query - fetching all estimated timetables for codespaceID="GOA", lineID="GOA:Line:59", datedServiceJourneyID="GOA:DatedServiceJourney:3128_STV-SAS_24-08-23"
+  query: `  ################### Example query - fetching all estimated timetables for codespaceID="GOA", lineID="GOA:Line:59", datedServiceJourneyID="GOA:DatedServiceJourney:3128_STV-SAS_24-08-23"
 {
   estimatedVehicleJourneys(
     codespaceID: "GOA"

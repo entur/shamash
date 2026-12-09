@@ -13,4 +13,11 @@ describe('example queries', () => {
       expect(module.default.query).not.toMatch(/Welcome to GraphiQL/);
     }
   );
+
+  test.each(Object.entries(modules))(
+    '%s starts on line 1, not after an empty line',
+    (_, module) => {
+      expect(module.default.query).not.toMatch(/^[ \t]*\n/);
+    }
+  );
 });

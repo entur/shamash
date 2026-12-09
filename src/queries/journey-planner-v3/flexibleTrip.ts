@@ -1,6 +1,5 @@
 const query = {
-  query: `
-################## Flexible service trip (on-demand transport)
+  query: `################## Flexible service trip (on-demand transport)
 #
 # This query searches for trips that include flexible/on-demand transport
 # services. Flexible services are demand-responsive transport that operates

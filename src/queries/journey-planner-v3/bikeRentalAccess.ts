@@ -1,6 +1,5 @@
 const query = {
-  query: `
-################## City bike as first-mile access to public transit
+  query: `################## City bike as first-mile access to public transit
 #
 # This query demonstrates a multimodal trip where city bike is used
 # as the 'access mode' (first mile) to reach public transit, followed

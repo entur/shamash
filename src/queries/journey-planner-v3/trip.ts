@@ -1,8 +1,7 @@
 import { toISOStringWithTimezone } from '../../utils/time.js';
 
 const query = {
-  query: `
-################## Basic trip planning query
+  query: `################## Basic trip planning query
 #
 # This is the fundamental query for planning a journey between two locations.
 # It demonstrates the core 'trip' query with common parameters.

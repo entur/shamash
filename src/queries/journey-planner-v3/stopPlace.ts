@@ -1,6 +1,5 @@
 const query = {
-  query: `
-################## Stop place information with departures
+  query: `################## Stop place information with departures
 #
 # This query fetches information about a specific stop place and its
 # upcoming departures. It uses a query variable ($id) for the stop ID,

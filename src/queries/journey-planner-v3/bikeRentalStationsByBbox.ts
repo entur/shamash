@@ -1,6 +1,5 @@
 const query = {
-  query: `
-################## Find bike rental stations in a geographic area
+  query: `################## Find bike rental stations in a geographic area
 #
 # This query returns all bike rental (city bike) stations within a
 # rectangular bounding box defined by latitude/longitude coordinates.

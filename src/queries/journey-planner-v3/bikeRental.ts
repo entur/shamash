@@ -1,6 +1,5 @@
 const query = {
-  query: `
-################## Direct city bike trip (bike_rental as directMode)
+  query: `################## Direct city bike trip (bike_rental as directMode)
 #
 # This query plans a trip using only city bike (bike sharing) as the
 # mode of transport. By setting 'directMode: bike_rental', the planner

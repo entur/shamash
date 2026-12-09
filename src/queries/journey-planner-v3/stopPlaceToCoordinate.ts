@@ -1,6 +1,5 @@
 const query = {
-  query: `
-################## Trip from stop place to coordinates
+  query: `################## Trip from stop place to coordinates
 #
 # This query shows how to plan a trip where the destination is specified
 # as GPS coordinates rather than a stop place ID. This is useful when

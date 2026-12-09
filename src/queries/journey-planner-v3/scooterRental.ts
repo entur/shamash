@@ -1,6 +1,5 @@
 const query = {
-  query: `
-################## Direct scooter rental trip (scooter_rental as directMode)
+  query: `################## Direct scooter rental trip (scooter_rental as directMode)
 #
 # This query plans a trip using only rental e-scooters as the mode of transport.
 # By setting 'directMode: scooter_rental', the planner will find routes that go

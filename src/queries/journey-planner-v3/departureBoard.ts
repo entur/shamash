@@ -1,6 +1,5 @@
 const query = {
-  query: `
-################## Departure board for a stop place
+  query: `################## Departure board for a stop place
 #
 # This query fetches upcoming departures from a specific stop place,
 # similar to what you would see on a departure board at a station.

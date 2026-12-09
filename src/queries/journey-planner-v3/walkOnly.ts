@@ -1,6 +1,5 @@
 const query = {
-  query: `
-################## Walking-only trip (no public transit)
+  query: `################## Walking-only trip (no public transit)
 #
 # This query plans a walking-only route between two locations,
 # without using any public transit.

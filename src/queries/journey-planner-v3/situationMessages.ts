@@ -1,6 +1,5 @@
 const query = {
-  query: `
-################## Retrieving situation messages (service disruptions)
+  query: `################## Retrieving situation messages (service disruptions)
 #
 # This query shows how to fetch situation messages (SIRI-SX) for trips.
 # Situations include service disruptions, planned maintenance, delays,

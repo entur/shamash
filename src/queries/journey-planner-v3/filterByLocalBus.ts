@@ -1,6 +1,5 @@
 const query = {
-  query: `
-################## Filter by transport submode (local bus only)
+  query: `################## Filter by transport submode (local bus only)
 #
 # This query demonstrates how to filter trips to use only specific
 # transport submodes. In this case, only local buses are allowed,

@@ -1,6 +1,5 @@
 const query = {
-  query: `
-################## Filter trips by authority (whiteListed)
+  query: `################## Filter trips by authority (whiteListed)
 #
 # This query demonstrates how to filter trip results to only include
 # journeys operated by specific authorities. The 'whiteListed' parameter

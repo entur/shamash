@@ -1,6 +1,5 @@
 const query = {
-  query: `
-  ################### Example query - fetching all vehicles for codespaceId="SKY"
+  query: `  ################### Example query - fetching all vehicles for codespaceId="SKY"
 {
   vehicles(codespaceId:"SKY") {
     line {lineRef}

@@ -1,6 +1,5 @@
 const query = {
-  query: `
-################## Comparing planned vs actual departure times
+  query: `################## Comparing planned vs actual departure times
 #
 # This query demonstrates how to retrieve and compare scheduled (aimed),
 # expected (real-time prediction), and actual departure/arrival times

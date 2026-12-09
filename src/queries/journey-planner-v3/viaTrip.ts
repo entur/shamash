@@ -1,8 +1,7 @@
 import { toISOStringWithTimezone } from '../../utils/time.js';
 
 const query = {
-  query: `
-################## Trip planning with intermediate stops (via points)
+  query: `################## Trip planning with intermediate stops (via points)
 #
 # This query plans journeys that must pass through one or more intermediate
 # locations. Use the 'via' argument on the trip query to specify stops

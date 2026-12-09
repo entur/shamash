@@ -1,6 +1,5 @@
 const query = {
-  query: `
-  ################### Example subscription - subscribing to all vehicles within codespaceId="SKY"
+  query: `  ################### Example subscription - subscribing to all vehicles within codespaceId="SKY"
 subscription {
   vehicles(codespaceId:"SKY") {
     line {lineRef}
