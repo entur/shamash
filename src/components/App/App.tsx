@@ -4,6 +4,7 @@ import queryString from 'query-string';
 import { graphQLTransport } from '../../utils/graphQLTransport';
 import { createInMemoryStorage } from '../../utils/inMemoryStorage';
 import history from '../../utils/history';
+import { exampleHref, navigate, servicePath } from '../../utils/servicePath';
 import './custom.css';
 import findServiceName from '../../utils/findServiceName';
 
@@ -13,7 +14,10 @@ import { ResultListener } from './ResultListener';
 import { InitialOperation } from './InitialOperation';
 import EnturBrand from './EnturBrand';
 import { EXAMPLES_PLUGIN, FIND_ID_PLUGIN, MAP_PLUGIN } from './plugins';
-import { AppPluginContext } from './plugins/AppPluginContext';
+import {
+  AppPluginContext,
+  createFindIdSession,
+} from './plugins/AppPluginContext';
 import { getEnvironment } from '../../config/getEnvironment';
 import {
   environmentUrl,
@@ -41,10 +45,15 @@ const PLUGINS = [
   FIND_ID_PLUGIN,
 ];
 
-const exampleHref = (serviceId: string, exampleKey: string) => {
-  const basePath = import.meta.env.BASE_URL || '/';
-  const path = basePath === '/' ? `/${serviceId}` : `${basePath}${serviceId}`;
-  return `${path}?example=${encodeURIComponent(exampleKey)}`;
+const handleServiceChange = (id: string) => navigate(servicePath(id));
+
+const handleEnvironmentChange = (env: Environment) => {
+  const url = environmentUrl(
+    env,
+    window.location,
+    import.meta.env.BASE_URL || '/'
+  );
+  if (url) navigate(url);
 };
 
 interface AppProps {
@@ -62,11 +71,12 @@ export const App: React.FC<AppProps> = ({
   setParameters,
 }) => {
   const { services, enturClientName } = useConfig();
-  const [response, setResponse] = useState<any>();
+  const [response, setResponse] = useState<unknown>();
   const [query, setQuery] = useState('');
   const hasInitializedQuery = useRef(false);
   const loadedExampleQuery = useRef<string | null>(null);
   const loadedExampleVariables = useRef<string | null>(null);
+  const urlNeedsUpdate = useRef(false);
 
   const serviceName = findServiceName(pathname, BASE_PATH);
 
@@ -84,12 +94,7 @@ export const App: React.FC<AppProps> = ({
     if (isAtRoot || hasNoService) {
       // Use window.location instead of history.replace for initial redirect
       // This avoids the SecurityError with malformed URLs
-      const basePath = import.meta.env.BASE_URL || '/';
-      const newPath =
-        basePath === '/'
-          ? `/${DEFAULT_SERVICE_ID}`
-          : `${basePath}${DEFAULT_SERVICE_ID}`;
-      window.location.replace(newPath);
+      window.location.replace(servicePath(DEFAULT_SERVICE_ID));
     }
   }, [pathname, serviceName]);
 
@@ -111,57 +116,41 @@ export const App: React.FC<AppProps> = ({
     );
   }, [currentService, enturClientName]);
 
-  const handleServiceChange = (id: string) => {
-    // For development with Vite, use simple relative paths
-    // For production, handle base path correctly
-    const basePath = import.meta.env.BASE_URL || '/';
-
-    // Use window.location for proper navigation instead of custom history
-    window.location.href = basePath === '/' ? `/${id}` : `${basePath}${id}`;
-  };
-
   const editParameter = (key: string, value: any) => {
+    // The editors report the example they were loaded with: keep the short
+    // ?example= URL until the user actually edits something
+    const isLoadedExampleValue =
+      (key === 'query' && value === loadedExampleQuery.current) ||
+      (key === 'variables' && value === loadedExampleVariables.current);
+
+    if (!isLoadedExampleValue) {
+      if (key === 'query') loadedExampleQuery.current = null;
+      if (key === 'variables') loadedExampleVariables.current = null;
+    }
+
     setParameters((prevParameters: Record<string, any>) => {
       if (prevParameters[key] === value) return prevParameters;
 
-      const newParameters = {
-        ...prevParameters,
-        [key]: value,
-      };
+      const newParameters = { ...prevParameters, [key]: value };
+      if (isLoadedExampleValue) return newParameters;
 
-      // Check if this is the same value that was loaded from an example
-      const isLoadedExampleValue =
-        (key === 'query' && value === loadedExampleQuery.current) ||
-        (key === 'variables' && value === loadedExampleVariables.current);
-
-      // Skip URL update if this is just the initial load from example
-      if (!isLoadedExampleValue) {
-        // User made an actual edit - clear example refs and update URL
-        if (key === 'query') {
-          loadedExampleQuery.current = null;
-        }
-        if (key === 'variables') {
-          loadedExampleVariables.current = null;
-        }
-
-        // The editor no longer holds the example: drop it from the URL and
-        // state, and show the full query/variables instead
-        delete newParameters.example;
-        history.replace({
-          search: queryString.stringify(newParameters),
-        });
-      }
-
+      // The editor no longer holds the example: show the full query and
+      // variables in the URL instead
+      delete newParameters.example;
+      urlNeedsUpdate.current = true;
       return newParameters;
     });
   };
 
-  const handleEnvironmentChange = (env: Environment) => {
-    const url = environmentUrl(env, window.location);
-    if (url) window.location.href = url;
-  };
+  useEffect(() => {
+    if (!urlNeedsUpdate.current) return;
+    urlNeedsUpdate.current = false;
+    history.replace({ search: queryString.stringify(parameters) });
+  }, [parameters]);
 
-  const [exampleQueries, setExampleQueries] = useState({});
+  const [exampleQueries, setExampleQueries] = useState<Record<string, unknown>>(
+    {}
+  );
 
   // Load example queries dynamically when service changes
   useEffect(() => {
@@ -169,11 +158,9 @@ export const App: React.FC<AppProps> = ({
       if (!currentService?.queries) return;
 
       try {
-        let module;
         const modules = await import.meta.glob('../../queries/**/index.ts');
         const path = `../../queries/${currentService.queries}/index.ts`;
-        module = await modules[path]();
-        setExampleQueries(module);
+        setExampleQueries((await modules[path]()) as Record<string, unknown>);
       } catch (error) {
         console.warn(
           `Failed to load example queries for ${currentService.queries}:`,
@@ -186,16 +173,20 @@ export const App: React.FC<AppProps> = ({
     loadExampleQueries();
   }, [currentService]);
 
+  // query-string gives an array for a repeated parameter
+  const currentExample =
+    typeof parameters.example === 'string' ? parameters.example : undefined;
+
   // Opening an example reloads the page, so keep the Examples panel open
   // afterwards. Read once: GraphiQL re-applies it whenever it changes.
   const [initialVisiblePlugin] = useState(() =>
-    parameters.example ? EXAMPLES_PLUGIN : undefined
+    currentExample ? EXAMPLES_PLUGIN : undefined
   );
 
   useEffect(() => {
     const setInitialQuery = async () => {
       const urlQuery = parameters.query;
-      const exampleKey = parameters.example as string | undefined;
+      const exampleKey = currentExample;
 
       if (urlQuery) {
         // Explicit query parameter takes precedence
@@ -275,24 +266,39 @@ export const App: React.FC<AppProps> = ({
       }
     };
     setInitialQuery();
-  }, [parameters.query, parameters.example, currentService, setParameters]);
+  }, [parameters.query, currentExample, currentService, setParameters]);
 
   const { variables, operationName } = parameters;
 
   // App re-renders on every keystroke; a stable value keeps the plugin panels
   // (the map especially) from re-rendering with it
   const currentServiceId = currentService?.id;
-  const currentExample =
-    typeof parameters.example === 'string' ? parameters.example : undefined;
+  const [findIdSession] = useState(createFindIdSession);
   const pluginContext = useMemo(
     () => ({
       response,
-      exampleKeys: Object.keys(exampleQueries || {}),
+      exampleKeys: Object.keys(exampleQueries),
       currentExample,
       exampleHref: (key: string) =>
         exampleHref(currentServiceId ?? DEFAULT_SERVICE_ID, key),
+      findIdSession,
     }),
-    [response, exampleQueries, currentExample, currentServiceId]
+    [response, exampleQueries, currentExample, currentServiceId, findIdSession]
+  );
+
+  // A new element would re-render the top bar on every keystroke
+  const brand = useMemo(
+    () => (
+      <EnturBrand
+        services={services}
+        currentServiceId={currentServiceId ?? DEFAULT_SERVICE_ID}
+        onServiceChange={handleServiceChange}
+        environment={getEnvironment()}
+        isLocal={isLocalhost(window.location)}
+        onEnvironmentChange={handleEnvironmentChange}
+      />
+    ),
+    [services, currentServiceId]
   );
 
   if (currentService == null || transport == null) {
@@ -315,16 +321,7 @@ export const App: React.FC<AppProps> = ({
               plugins={PLUGINS}
               visiblePlugin={initialVisiblePlugin}
               storage={graphiqlStorage}
-              brand={
-                <EnturBrand
-                  services={services}
-                  currentServiceId={currentService.id}
-                  onServiceChange={handleServiceChange}
-                  environment={getEnvironment()}
-                  isLocal={isLocalhost(window.location)}
-                  onEnvironmentChange={handleEnvironmentChange}
-                />
-              }
+              brand={brand}
               initialQuery={query}
               initialVariables={variables}
               onEditQuery={(value) => editParameter('query', value)}

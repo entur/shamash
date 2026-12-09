@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import {
   ChevronDownIcon,
   DropdownMenu,
@@ -18,6 +18,7 @@ interface EnturBrandProps {
   services: ServiceOption[];
   currentServiceId: string;
   onServiceChange: (id: string) => void;
+  /** The backend the app talks to. */
   environment: Environment;
   /** On localhost the environment comes from the dev server, so it can't be switched. */
   isLocal: boolean;
@@ -37,9 +38,11 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
   onEnvironmentChange,
 }) => {
   const { resolvedTheme } = useGraphiQLSettings();
-  const currentService = services.find((s) => s.id === currentServiceId);
-  const currentEnv = ENVIRONMENTS.find((e) => e.id === environment);
-  const envLabel = isLocal ? 'Local' : currentEnv?.label;
+  const hintId = useId();
+  const serviceLabel =
+    services.find((s) => s.id === currentServiceId)?.name ?? currentServiceId;
+  const envLabel = ENVIRONMENTS.find((e) => e.id === environment)?.label;
+  const pillLabel = isLocal ? `Local · ${envLabel}` : envLabel;
 
   return (
     <>
@@ -48,23 +51,27 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
         src={resolvedTheme === 'dark' ? whiteLogo : normalLogo}
         className={styles.logo}
       />
-      <span className="graphiql-top-bar-divider" aria-hidden="true" />
+      <span className={styles.divider} aria-hidden="true" />
 
       <DropdownMenu>
         <DropdownMenu.Button
           className={styles.service}
-          aria-label={`Service: ${currentService?.name ?? currentServiceId}`}
+          aria-label={`Service: ${serviceLabel}`}
         >
-          {currentService?.name ?? currentServiceId}
+          {serviceLabel}
           <ChevronDownIcon className={styles.chevron} aria-hidden="true" />
         </DropdownMenu.Button>
         <DropdownMenu.Content>
           {services.map((service) => (
             <DropdownMenu.Item
               key={service.id}
+              role="menuitemradio"
+              aria-checked={service.id === currentServiceId}
               className={styles.item}
-              data-current={service.id === currentServiceId || undefined}
-              onSelect={() => onServiceChange(service.id)}
+              onSelect={() => {
+                if (service.id !== currentServiceId)
+                  onServiceChange(service.id);
+              }}
             >
               {service.name}
             </DropdownMenu.Item>
@@ -76,27 +83,31 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
         <DropdownMenu.Button
           className={styles.env}
           data-env={isLocal ? 'local' : environment}
-          aria-label={`Environment: ${envLabel}`}
+          aria-label={`Environment: ${pillLabel}`}
         >
-          {envLabel}
+          {pillLabel}
           <ChevronDownIcon className={styles.chevron} aria-hidden="true" />
         </DropdownMenu.Button>
-        <DropdownMenu.Content>
+        <DropdownMenu.Content aria-describedby={isLocal ? hintId : undefined}>
           {ENVIRONMENTS.map((env) => (
             <DropdownMenu.Item
               key={env.id}
+              role="menuitemradio"
+              aria-checked={env.id === environment}
               className={styles.item}
-              data-current={(!isLocal && env.id === environment) || undefined}
               disabled={isLocal}
-              onSelect={() => onEnvironmentChange(env.id)}
+              onSelect={() => {
+                if (env.id !== environment) onEnvironmentChange(env.id);
+              }}
             >
               <span>{env.label}</span>
               <span className={styles.host}>{env.host}</span>
             </DropdownMenu.Item>
           ))}
           {isLocal && (
-            <p className={styles.hint}>
-              Running locally. Open the deployed app to switch environment.
+            <p id={hintId} className={styles.hint}>
+              Running locally against {envLabel}. Open the deployed app to
+              switch environment.
             </p>
           )}
         </DropdownMenu.Content>

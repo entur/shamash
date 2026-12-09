@@ -1,9 +1,17 @@
 /* Sits inside GraphiQL's top bar, so it uses GraphiQL's own design tokens. */
+@import '@entur/tokens/dist/data.css';
 
 .logo {
   display: block;
   height: 18px;
   flex-shrink: 0;
+}
+
+.divider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 18px;
+  background: oklch(var(--border-default));
 }
 
 .service,
@@ -12,7 +20,6 @@
   align-items: center;
   gap: var(--px-4);
   white-space: nowrap;
-  cursor: pointer;
   font-family: var(--font-family);
 }
 
@@ -51,15 +58,9 @@
 .env[data-env='prod'],
 .env[data-env='prod']:hover,
 .env[data-env='prod'][data-state='open'] {
-  border-color: #ff5959;
-  background: #ff5959;
-  color: #181c56;
-}
-
-.service:focus-visible,
-.env:focus-visible {
-  outline: 2px solid oklch(var(--accent-blue));
-  outline-offset: 1px;
+  border-color: var(--standard-coral);
+  background: var(--standard-coral);
+  color: var(--standard-blue);
 }
 
 .chevron {
@@ -75,7 +76,7 @@
   gap: var(--px-16);
 }
 
-.item[data-current] {
+.item[aria-checked='true'] {
   color: oklch(var(--fg-strong));
   font-weight: 600;
 }

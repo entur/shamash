@@ -1,12 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PanelHeader, SearchInput } from '@graphiql/react';
-import createEnturService from '../../../services/enturService';
+import createEnturService, {
+  type Feature,
+} from '../../../services/enturService';
 import { useConfig } from '../../../config/ConfigContext';
+import { useAppPluginContext } from './AppPluginContext';
 import styles from './plugins.module.css';
-
-type Feature = Awaited<
-  ReturnType<ReturnType<typeof createEnturService>['getFeatures']>
->[number];
 
 const SEARCH_DELAY_MS = 400;
 const COPIED_MS = 1500;
@@ -29,25 +28,35 @@ const FindIdPanel = () => {
     () => createEnturService({ clientName: enturClientName }),
     [enturClientName]
   );
-  const [query, setQuery] = useState('');
+  const { findIdSession: session } = useAppPluginContext();
+  const [query, setQueryState] = useState(() => session.restore().query);
   // Results stay on screen while the next search runs, to avoid flicker
-  const [results, setResults] = useState<Feature[]>([]);
+  const [results, setResultsState] = useState(() => session.restore().results);
   const [search, setSearch] = useState<SearchState>({ status: 'idle' });
-  const [copied, setCopied] = useState<{
+  const [copyStatus, setCopyStatus] = useState<{
     id: string;
     status: CopyStatus;
   } | null>(null);
   const latestRequest = useRef(0);
   const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const copyStatusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(
     () => () => {
       clearTimeout(searchTimer.current);
-      clearTimeout(copiedTimer.current);
+      clearTimeout(copyStatusTimer.current);
     },
     []
   );
+
+  const setQuery = (value: string) => {
+    session.save({ query: value });
+    setQueryState(value);
+  };
+  const setResults = (features: Feature[]) => {
+    session.save({ results: features });
+    setResultsState(features);
+  };
 
   const onQueryChange = (value: string) => {
     setQuery(value);
@@ -64,7 +73,7 @@ const FindIdPanel = () => {
 
     setSearch({ status: 'searching', query: value });
     searchTimer.current = setTimeout(() => {
-      service.getFeatures(value, undefined, { limit: 8 }).then(
+      service.getFeatures(value, { limit: 8 }).then(
         (features) => {
           if (request !== latestRequest.current) return;
           setResults(features);
@@ -79,20 +88,20 @@ const FindIdPanel = () => {
     }, SEARCH_DELAY_MS);
   };
 
-  const flash = (id: string, status: CopyStatus) => {
-    setCopied({ id, status });
-    clearTimeout(copiedTimer.current);
-    copiedTimer.current = setTimeout(() => setCopied(null), COPIED_MS);
+  const showCopyStatus = (id: string, status: CopyStatus) => {
+    setCopyStatus({ id, status });
+    clearTimeout(copyStatusTimer.current);
+    copyStatusTimer.current = setTimeout(() => setCopyStatus(null), COPIED_MS);
   };
 
   const copy = (id: string) => {
     if (!navigator.clipboard) {
-      flash(id, 'failed');
+      showCopyStatus(id, 'failed');
       return;
     }
     navigator.clipboard.writeText(id).then(
-      () => flash(id, 'copied'),
-      () => flash(id, 'failed')
+      () => showCopyStatus(id, 'copied'),
+      () => showCopyStatus(id, 'failed')
     );
   };
 
@@ -111,7 +120,7 @@ const FindIdPanel = () => {
           autoFocus
         />
       </div>
-      <output className={styles.empty}>
+      <output className={styles.status}>
         {search.status === 'searching' && 'Searching…'}
         {search.status === 'done' &&
           results.length === 0 &&
@@ -130,7 +139,9 @@ const FindIdPanel = () => {
             >
               <span className={styles.resultLabel}>{label}</span>
               <span className={styles.resultId}>
-                {copied?.id === id ? COPY_STATUS_TEXT[copied.status] : id}
+                {copyStatus?.id === id
+                  ? COPY_STATUS_TEXT[copyStatus.status]
+                  : id}
               </span>
               {category.length > 0 && (
                 <span className={styles.resultMeta}>{category.join(', ')}</span>

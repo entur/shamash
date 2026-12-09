@@ -2,7 +2,7 @@ interface EnturServiceOptions {
   clientName: string;
 }
 
-interface Feature {
+export interface Feature {
   properties: {
     id: string;
     label: string;
@@ -23,7 +23,6 @@ class EnturService {
 
   async getFeatures(
     query: string,
-    _unused?: undefined,
     options: GetFeaturesOptions = {}
   ): Promise<Feature[]> {
     const { limit = 8 } = options;

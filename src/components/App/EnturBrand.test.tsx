@@ -4,9 +4,15 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import EnturBrand from './EnturBrand';
 
+const settings = vi.hoisted(() => ({ resolvedTheme: 'light' }));
+
 vi.mock('@graphiql/react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@graphiql/react')>()),
-  useGraphiQLSettings: () => ({ resolvedTheme: 'dark' }),
+  useGraphiQLSettings: () => settings,
+}));
+vi.mock('../../static/images/entur.png', () => ({ default: 'entur.png' }));
+vi.mock('../../static/images/entur-white.png', () => ({
+  default: 'entur-white.png',
 }));
 
 const services = [
@@ -40,16 +46,36 @@ describe('EnturBrand', () => {
     expect(pill.dataset.env).toBe(environment);
   });
 
-  test('shows Local and disables switching when running locally', async () => {
+  test.each([
+    ['light', 'entur.png'],
+    ['dark', 'entur-white.png'],
+  ])('shows the logo for the %s theme', (theme, src) => {
+    settings.resolvedTheme = theme;
+    renderBrand({});
+    expect(screen.getByRole('img', { name: 'Entur' })).toHaveAttribute(
+      'src',
+      src
+    );
+  });
+
+  test('shows Local and the backend, and disables switching, when running locally', async () => {
     const onEnvironmentChange = vi.fn();
     renderBrand({ isLocal: true, onEnvironmentChange });
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Environment: Local' })
-    );
-    const prod = await screen.findByRole('menuitem', { name: /Prod/ });
+    const pill = screen.getByRole('button', {
+      name: 'Environment: Local · Dev',
+    });
+    expect(pill.dataset.env).toBe('local');
+
+    await userEvent.click(pill);
+    const prod = await screen.findByRole('menuitemradio', { name: /Prod/ });
     expect(prod).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText(/Running locally/)).toBeInTheDocument();
+    expect(screen.getByRole('menu')).toHaveAccessibleDescription(
+      /Running locally against Dev/
+    );
+
+    await userEvent.click(prod);
+    expect(onEnvironmentChange).not.toHaveBeenCalled();
   });
 
   test('switches environment from the menu', async () => {
@@ -59,9 +85,10 @@ describe('EnturBrand', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Environment: Dev' })
     );
-    await userEvent.click(
-      await screen.findByRole('menuitem', { name: /Prod/ })
-    );
+    expect(
+      await screen.findByRole('menuitemradio', { name: /Dev/ })
+    ).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /Prod/ }));
     expect(onEnvironmentChange).toHaveBeenCalledWith('prod');
   });
 
@@ -72,9 +99,34 @@ describe('EnturBrand', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Service: journey-planner-v3' })
     );
+    expect(
+      await screen.findByRole('menuitemradio', { name: 'journey-planner-v3' })
+    ).toHaveAttribute('aria-checked', 'true');
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'mobility' })
+      screen.getByRole('menuitemradio', { name: 'mobility' })
     );
     expect(onServiceChange).toHaveBeenCalledWith('mobility');
+  });
+
+  test('does not reload when the current choice is picked again', async () => {
+    const onServiceChange = vi.fn();
+    const onEnvironmentChange = vi.fn();
+    renderBrand({ onServiceChange, onEnvironmentChange });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Service: journey-planner-v3' })
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'journey-planner-v3' })
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Environment: Dev' })
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: /Dev/ })
+    );
+
+    expect(onServiceChange).not.toHaveBeenCalled();
+    expect(onEnvironmentChange).not.toHaveBeenCalled();
   });
 });

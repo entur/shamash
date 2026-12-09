@@ -3,6 +3,11 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import FindIdPanel from './FindIdPanel';
+import {
+  AppPluginContext,
+  createFindIdSession,
+  type FindIdSession,
+} from './AppPluginContext';
 
 const getFeatures = vi.fn();
 
@@ -21,10 +26,26 @@ const feature = {
   },
 };
 
+const renderPanel = (session: FindIdSession = createFindIdSession()) =>
+  render(
+    <AppPluginContext.Provider
+      value={{
+        response: undefined,
+        exampleKeys: [],
+        exampleHref: () => '#',
+        findIdSession: session,
+      }}
+    >
+      <FindIdPanel />
+    </AppPluginContext.Provider>
+  );
+
+const input = () => screen.getByLabelText(/Search for a stop place/);
+
 const search = async (text: string) => {
   const user = userEvent.setup();
-  render(<FindIdPanel />);
-  await user.type(screen.getByLabelText(/Search for a stop place/), text);
+  renderPanel();
+  await user.type(input(), text);
   return user;
 };
 
@@ -41,9 +62,7 @@ describe('FindIdPanel', () => {
     expect(await screen.findByText('Jernbanetorget, Oslo')).toBeInTheDocument();
     expect(screen.getByText('NSR:StopPlace:58366')).toBeInTheDocument();
     expect(getFeatures).toHaveBeenCalledTimes(1);
-    expect(getFeatures).toHaveBeenCalledWith('Jernbanetorget', undefined, {
-      limit: 8,
-    });
+    expect(getFeatures).toHaveBeenCalledWith('Jernbanetorget', { limit: 8 });
   });
 
   test('says when nothing matched', async () => {
@@ -120,5 +139,55 @@ describe('FindIdPanel', () => {
     await user.click(await screen.findByText('Jernbanetorget, Oslo'));
 
     expect(await screen.findByText(/Couldn't copy/)).toBeInTheDocument();
+  });
+
+  test('clears the results and status when the text is removed', async () => {
+    getFeatures.mockResolvedValue([feature]);
+    const user = await search('Jernbanetorget');
+    await screen.findByText('Jernbanetorget, Oslo');
+
+    await user.clear(input());
+
+    expect(screen.queryByText('Jernbanetorget, Oslo')).toBeNull();
+    expect(screen.getByRole('status', { hidden: true })).toBeEmptyDOMElement();
+  });
+
+  test('shows the last search again when the panel is reopened', async () => {
+    getFeatures.mockResolvedValue([feature]);
+    const session = createFindIdSession();
+    const user = userEvent.setup();
+    const { unmount } = renderPanel(session);
+    await user.type(input(), 'Jernbanetorget');
+    await screen.findByText('Jernbanetorget, Oslo');
+
+    unmount();
+    renderPanel(session);
+
+    expect(input()).toHaveValue('Jernbanetorget');
+    expect(screen.getByText('Jernbanetorget, Oslo')).toBeInTheDocument();
+  });
+
+  test('says so when there is no clipboard', async () => {
+    getFeatures.mockResolvedValue([feature]);
+    const user = await search('Jernbanetorget');
+    vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(
+      undefined as unknown as Clipboard
+    );
+
+    await user.click(await screen.findByText('Jernbanetorget, Oslo'));
+
+    expect(await screen.findByText(/Couldn't copy/)).toBeInTheDocument();
+  });
+
+  test('shows the ID again after it was copied', async () => {
+    getFeatures.mockResolvedValue([feature]);
+    const user = await search('Jernbanetorget');
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    await user.click(await screen.findByText('Jernbanetorget, Oslo'));
+    await screen.findByText('Copied');
+
+    expect(
+      await screen.findByText('NSR:StopPlace:58366', {}, { timeout: 2500 })
+    ).toBeInTheDocument();
   });
 });

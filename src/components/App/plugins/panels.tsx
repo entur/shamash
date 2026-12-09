@@ -1,20 +1,11 @@
 import React, { Suspense, lazy } from 'react';
 import { PanelHeader, Spinner } from '@graphiql/react';
-import type { GraphiQLPlugin } from '@graphiql/react';
 import { useAppPluginContext } from './AppPluginContext';
-import { ExamplesIcon, FindIdIcon, MapIcon } from './icons';
 import styles from './plugins.module.css';
 
 const MapView = lazy(() => import('../../MapView'));
-const FindIdPanel = lazy(() => import('./FindIdPanel'));
 
-const Loading = () => (
-  <div className={styles.loading}>
-    <Spinner />
-  </div>
-);
-
-const Examples = () => {
+export const ExamplesPanel = () => {
   const { exampleKeys, currentExample, exampleHref } = useAppPluginContext();
   return (
     <section className={`graphiql-side-panel-content ${styles.panel}`}>
@@ -23,7 +14,7 @@ const Examples = () => {
         subtitle="Opening an example replaces the current query."
       />
       {exampleKeys.length === 0 ? (
-        <p className={styles.empty}>This service has no examples.</p>
+        <p className={styles.status}>This service has no examples.</p>
       ) : (
         <ul className={styles.list}>
           {exampleKeys.map((key) => (
@@ -31,6 +22,7 @@ const Examples = () => {
               <a
                 className={styles.example}
                 href={exampleHref(key)}
+                title={key}
                 aria-current={key === currentExample ? 'page' : undefined}
               >
                 {key}
@@ -43,7 +35,7 @@ const Examples = () => {
   );
 };
 
-const MapPanel = () => {
+export const MapPanel = () => {
   const { response } = useAppPluginContext();
   return (
     <section className={`graphiql-side-panel-content ${styles.panel}`}>
@@ -53,37 +45,19 @@ const MapPanel = () => {
       />
       {response ? (
         <div className={styles.map}>
-          <Suspense fallback={<Loading />}>
+          <Suspense
+            fallback={
+              <div className={styles.loading}>
+                <Spinner />
+              </div>
+            }
+          >
             <MapView response={response} />
           </Suspense>
         </div>
       ) : (
-        <p className={styles.empty}>Run a query to see its results here.</p>
+        <p className={styles.status}>Run a query to see its results here.</p>
       )}
     </section>
   );
-};
-
-const FindId = () => (
-  <Suspense fallback={<Loading />}>
-    <FindIdPanel />
-  </Suspense>
-);
-
-export const EXAMPLES_PLUGIN: GraphiQLPlugin = {
-  title: 'Examples',
-  icon: ExamplesIcon,
-  content: Examples,
-};
-
-export const MAP_PLUGIN: GraphiQLPlugin = {
-  title: 'Map',
-  icon: MapIcon,
-  content: MapPanel,
-};
-
-export const FIND_ID_PLUGIN: GraphiQLPlugin = {
-  title: 'Search for ID',
-  icon: FindIdIcon,
-  content: FindId,
 };

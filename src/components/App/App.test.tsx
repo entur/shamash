@@ -1,13 +1,16 @@
 import React from 'react';
-import { render, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { App } from './App';
 import { graphQLTransport } from '../../utils/graphQLTransport';
 import { ResultListener } from './ResultListener';
 import { InitialOperation } from './InitialOperation';
-import { expect, test, describe, vi } from 'vitest';
+import { afterEach, expect, test, describe, vi } from 'vitest';
 import { ConfigContext } from '../../config/ConfigContext';
 import EnturBrand from './EnturBrand';
 import { EXAMPLES_PLUGIN, FIND_ID_PLUGIN, MAP_PLUGIN } from './plugins';
+import { navigate } from '../../utils/servicePath';
+import { environmentUrl } from '../../config/environmentHosts';
+import history from '../../utils/history';
 
 const transport = { url: 'https://api.example.com/graphql' };
 let graphiqlProps: any;
@@ -26,9 +29,13 @@ vi.mock('graphiql', () => {
     COLLECTIONS_PLUGIN: collections,
     GraphiQL: (props: any) => {
       graphiqlProps = props;
+      const Examples = props.plugins.find(
+        (plugin: any) => plugin.title === 'Examples'
+      )?.content;
       return (
         <div data-testid="graphiql" data-initial-query={props.initialQuery}>
           GraphiQL Mock
+          {Examples && <Examples />}
         </div>
       );
     },
@@ -36,6 +43,17 @@ vi.mock('graphiql', () => {
 });
 
 vi.mock('graphiql/style.css', () => ({}));
+
+vi.mock('../../utils/servicePath', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../utils/servicePath')>()),
+  navigate: vi.fn(),
+}));
+
+vi.mock('../../config/environmentHosts', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../config/environmentHosts')>();
+  return { ...actual, environmentUrl: vi.fn(actual.environmentUrl) };
+});
 
 const mockConfig = {
   services: [
@@ -50,7 +68,23 @@ const mockConfig = {
   enturClientName: 'test-client',
 };
 
+const renderApp = (parameters: Record<string, any>, setParameters = vi.fn()) =>
+  render(
+    <ConfigContext.Provider value={mockConfig}>
+      <App
+        pathname="/journey-planner-v3"
+        parameters={parameters}
+        setParameters={setParameters}
+      />
+    </ConfigContext.Provider>
+  );
+
 describe('App', () => {
+  afterEach(() => {
+    vi.mocked(navigate).mockClear();
+    vi.mocked(environmentUrl).mockClear();
+  });
+
   test('renders without crashing', () => {
     const { container } = render(
       <ConfigContext.Provider value={mockConfig}>
@@ -226,5 +260,83 @@ describe('App', () => {
     expect(update({ query: '{ a }', example: 'tripQuery' })).toEqual({
       query: '{ b }',
     });
+  });
+
+  test('updates the URL once the query is edited', async () => {
+    const replace = vi.spyOn(history, 'replace');
+    let parameters: Record<string, any> = { query: '{ a }', example: 'x' };
+    const setParameters = vi.fn((update) => {
+      parameters = typeof update === 'function' ? update(parameters) : update;
+      rerender(
+        <ConfigContext.Provider value={mockConfig}>
+          <App
+            pathname="/journey-planner-v3"
+            parameters={parameters}
+            setParameters={setParameters}
+          />
+        </ConfigContext.Provider>
+      );
+    });
+    const { findByTestId, rerender } = renderApp(parameters, setParameters);
+    await findByTestId('graphiql');
+
+    graphiqlProps.onEditQuery('{ b }');
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith({ search: 'query=%7B%20b%20%7D' })
+    );
+    expect(replace).toHaveBeenCalledTimes(1);
+    replace.mockRestore();
+  });
+
+  test('ignores an example parameter that is not a single key', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { findByTestId } = renderApp({ example: ['a', 'b'] });
+    await findByTestId('graphiql');
+
+    expect(graphiqlProps.visiblePlugin).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  test('links each example of the service', async () => {
+    renderApp({ query: '{ a }', example: 'tripQuery' });
+
+    const link = await screen.findByRole('link', { name: 'tripQuery' });
+    expect(link).toHaveAttribute(
+      'href',
+      '/journey-planner-v3?example=tripQuery'
+    );
+    expect(link).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('opens the service picked in the top bar', async () => {
+    const { findByTestId } = renderApp({ query: '{ a }' });
+    await findByTestId('graphiql');
+
+    graphiqlProps.brand.props.onServiceChange('mobility');
+
+    expect(navigate).toHaveBeenCalledWith('/mobility');
+  });
+
+  test('moves to the environment picked in the top bar', async () => {
+    const { findByTestId } = renderApp({ query: '{ a }' });
+    await findByTestId('graphiql');
+    vi.mocked(environmentUrl).mockReturnValueOnce('https://api.entur.io/x');
+
+    graphiqlProps.brand.props.onEnvironmentChange('prod');
+
+    expect(environmentUrl).toHaveBeenCalledWith('prod', window.location, '/');
+    expect(navigate).toHaveBeenCalledWith('https://api.entur.io/x');
+  });
+
+  test('stays put when the environment cannot be switched', async () => {
+    const { findByTestId } = renderApp({ query: '{ a }' });
+    await findByTestId('graphiql');
+
+    graphiqlProps.brand.props.onEnvironmentChange('prod');
+
+    expect(environmentUrl).toHaveReturnedWith(null);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

@@ -55,9 +55,7 @@ describe('EnturService', () => {
     });
 
     const service = createEnturService({ clientName: 'test-client' });
-    const result = await service.getFeatures('Jernbanetorget', undefined, {
-      limit: 5,
-    });
+    const result = await service.getFeatures('Jernbanetorget', { limit: 5 });
 
     expect(fetch).toHaveBeenCalledWith(
       'https://api.entur.io/geocoder/v3/autocomplete?q=Jernbanetorget&limit=5&lang=no',
