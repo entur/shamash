@@ -9,11 +9,9 @@ import { isMacOs, useGraphiQL } from '@graphiql/react';
 import { hasMapData } from '../../MapView/mapData';
 import { MAP_PLUGIN } from '../plugins';
 import { Callout } from './Callout';
-import type { HintId, OnboardingStore } from './onboardingStore';
+import { HINT_IDS, type HintId, type OnboardingStore } from './onboardingStore';
 import { findTarget, type TargetId } from './targets';
 import styles from './Callout.module.css';
-
-const HINT_IDS: HintId[] = ['run', 'map'];
 
 const SHORTCUT = `${isMacOs ? '⌘' : 'Ctrl'} + Enter`;
 
@@ -31,6 +29,32 @@ const HINTS: Record<
     placement: 'right',
     text: 'See this result on a map.',
   },
+};
+
+/**
+ * Re-renders when GraphiQL adds, removes or relabels elements, so callouts
+ * find a button that appears late or is replaced. Only watches while asked.
+ */
+const useDomChanges = (watching: boolean) => {
+  const [, changed] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (!watching) return;
+    let frame = 0;
+    const observer = new MutationObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(changed);
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['aria-label', 'data-tour'],
+    });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [watching]);
 };
 
 const TOUR_STEPS: {
@@ -123,6 +147,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
   const hint = pickHint();
   const hintTarget = hint ? findTarget(HINTS[hint].target) : null;
   const shownHint = hintTarget ? hint : null;
+  useDomChanges(hint !== null);
 
   useEffect(() => {
     if (shownHint) store.recordShown(shownHint);
@@ -146,7 +171,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
     }
   }, [onTourClose, store]);
 
-  if (tourOpen) return <Tour onClose={closeTour} />;
+  if (tourOpen) return <Tour onClose={closeTour} onEmpty={onTourClose} />;
   if (!shownHint || !hintTarget) return null;
 
   return (
@@ -161,40 +186,58 @@ export const Onboarding: React.FC<OnboardingProps> = ({
   );
 };
 
-const Tour: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+const Tour: React.FC<{
+  onClose: () => void;
+  /** Nothing to show: close without counting the tour as seen. */
+  onEmpty: () => void;
+}> = ({ onClose, onEmpty }) => {
   // Steps whose element is missing (renamed by an upgrade) are left out
   const [steps] = useState(() =>
-    TOUR_STEPS.flatMap((step) => {
-      const target = findTarget(step.target);
-      return target ? [{ ...step, element: target }] : [];
-    })
+    TOUR_STEPS.filter((step) => findTarget(step.target))
   );
   const [index, setIndex] = useState(0);
-  const step = steps[index];
+  useDomChanges(true);
 
+  // Elements are looked up on every render: GraphiQL may replace them. A
+  // step whose element went away is passed over for the next one that has
+  // one.
+  const findStep = (from: number, direction: 1 | -1) => {
+    for (let i = from; i >= 0 && i < steps.length; i += direction) {
+      const element = findTarget(steps[i].target);
+      if (element) return { at: i, element };
+    }
+    return null;
+  };
+  const current = findStep(index, 1);
+
+  const ended = current === null;
   useEffect(() => {
-    if (!step) onClose();
-  }, [step, onClose]);
-  if (!step) return null;
+    if (steps.length === 0) onEmpty();
+    else if (ended) onClose();
+  }, [steps.length, ended, onEmpty, onClose]);
 
-  const isLast = index === steps.length - 1;
+  if (!current) return null;
+  const step = steps[current.at];
+  const element = current.element;
+
+  const isLast = findStep(current.at + 1, 1) === null;
 
   return (
     <Callout
-      key={index}
-      target={step.element}
+      key={current.at}
+      target={element}
       placement={step.placement}
       variant="tour"
       label="Tour"
       onClose={onClose}
-      progress={`${index + 1} of ${steps.length}`}
+      progress={`${current.at + 1} of ${steps.length}`}
       footer={
         <>
-          {index > 0 && (
+          {current.at > 0 && findStep(current.at - 1, -1) && (
             <button
               type="button"
               className={styles.secondary}
-              onClick={() => setIndex(index - 1)}
+              onClick={() => setIndex(findStep(current.at - 1, -1)?.at ?? 0)}
             >
               Back
             </button>
@@ -202,7 +245,7 @@ const Tour: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           <button
             type="button"
             className={styles.primary}
-            onClick={isLast ? onClose : () => setIndex(index + 1)}
+            onClick={isLast ? onClose : () => setIndex(current.at + 1)}
           >
             {isLast ? 'Done' : 'Next'}
           </button>

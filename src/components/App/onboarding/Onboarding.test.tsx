@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createInMemoryStorage } from '../../../utils/inMemoryStorage';
@@ -136,6 +136,16 @@ describe('Run hint', () => {
     expect(screen.queryByText(RUN_TEXT)).not.toBeInTheDocument();
   });
 
+  test('shows once its button appears, without anything else re-rendering', async () => {
+    const run = page.querySelector('[aria-label="Run operation"]')!;
+    run.remove();
+    setup();
+    expect(screen.queryByText(RUN_TEXT)).not.toBeInTheDocument();
+
+    page.prepend(run);
+    expect(await screen.findByText(RUN_TEXT)).toBeInTheDocument();
+  });
+
   test('does not show when the Run button is missing', () => {
     page.querySelector('[aria-label="Run operation"]')?.remove();
     setup();
@@ -153,6 +163,19 @@ describe('Map hint', () => {
     update({});
     expect(screen.queryByText(MAP_TEXT)).not.toBeInTheDocument();
     expect(store.canShow('map')).toBe(false);
+  });
+
+  test('shows when the Run hint has no button to point at', async () => {
+    page.querySelector('[aria-label="Run operation"]')?.remove();
+    graphiql.state.isFetching = false;
+    // A result arrived, but Run's hint never showed
+    store = createOnboardingStore(
+      createInMemoryStorage(),
+      createInMemoryStorage()
+    );
+    const { update } = setup();
+    update({ response: trip });
+    expect(await screen.findByText(MAP_TEXT)).toBeInTheDocument();
   });
 
   test('does not show after a result with nothing to draw', () => {
@@ -254,6 +277,47 @@ describe('Tour', () => {
 
     await userEvent.keyboard('{Escape}');
     expect(onTourClose).toHaveBeenCalledTimes(1);
+    expect(input).toHaveFocus();
+  });
+
+  test("follows a step's button when GraphiQL replaces it", async () => {
+    setup({ tourOpen: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    const old = page.querySelector('[aria-label="Run operation"]')!;
+    const replacement = document.createElement('button');
+    replacement.setAttribute('aria-label', 'Run operation');
+    old.replaceWith(replacement);
+
+    await waitFor(() =>
+      expect(replacement).toHaveAttribute('data-tour-active')
+    );
+    expect(screen.getByRole('dialog')).toHaveTextContent('2 of 5');
+  });
+
+  test("moves on when the current step's button disappears", async () => {
+    setup({ tourOpen: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    page.querySelector('[aria-label="Run operation"]')!.remove();
+
+    await waitFor(() =>
+      expect(screen.getByRole('dialog')).toHaveTextContent(
+        'Ready-made queries for this API.'
+      )
+    );
+  });
+
+  test('with nothing to show, closes without retiring the hints or moving focus', () => {
+    page.innerHTML = '<button aria-label="Show tour">?</button><input />';
+    const input = page.querySelector('input')!;
+    input.focus();
+    const onTourClose = vi.fn();
+    setup({ tourOpen: true, onTourClose });
+
+    expect(onTourClose).toHaveBeenCalledTimes(1);
+    expect(store.canShow('run')).toBe(true);
+    expect(store.canShow('map')).toBe(true);
     expect(input).toHaveFocus();
   });
 });

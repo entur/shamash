@@ -217,7 +217,7 @@ describe('Callout', () => {
     target.remove();
   });
 
-  test('Escape elsewhere leaves a hint alone', async () => {
+  test('Escape on the element a hint points at closes it, focus staying there', async () => {
     const target = addTarget();
     const onClose = vi.fn();
     render(
@@ -233,8 +233,53 @@ describe('Callout', () => {
 
     target.focus();
     await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(target).toHaveFocus();
+    target.remove();
+  });
+
+  // GraphiQL's tooltip on Run claims Escape first
+  test('Escape on its element closes a hint even when a tooltip used the key too', async () => {
+    const target = addTarget();
+    target.addEventListener('keydown', (event) => event.preventDefault());
+    const onClose = vi.fn();
+    render(
+      <Callout
+        target={target}
+        placement="bottom"
+        variant="hint"
+        onClose={onClose}
+      >
+        Text
+      </Callout>
+    );
+
+    target.focus();
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    target.remove();
+  });
+
+  test('Escape elsewhere leaves a hint alone', async () => {
+    const target = addTarget();
+    const other = addTarget();
+    const onClose = vi.fn();
+    render(
+      <Callout
+        target={target}
+        placement="bottom"
+        variant="hint"
+        onClose={onClose}
+      >
+        Text
+      </Callout>
+    );
+
+    other.focus();
+    await userEvent.keyboard('{Escape}');
     expect(onClose).not.toHaveBeenCalled();
     target.remove();
+    other.remove();
   });
 
   // Screen readers announce a status region's changes, not its first content

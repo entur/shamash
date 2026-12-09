@@ -70,7 +70,7 @@ export const Callout: React.FC<CalloutProps> = ({
     if (isTour) return;
     const frame = requestAnimationFrame(() => setTextShown(true));
     return () => cancelAnimationFrame(frame);
-  }, [isTour]);
+  }, [isTour, target]);
 
   // Closing a hint takes focus with it: hand it to what the hint pointed at
   // (the tour returns focus to its "?" button itself)
@@ -113,26 +113,37 @@ export const Callout: React.FC<CalloutProps> = ({
   useLayoutEffect(() => {
     const marker = isTour ? 'data-tour-active' : 'data-hint-target';
     target.setAttribute(marker, '');
-    if (isTour) cardRef.current?.focus();
     return () => target.removeAttribute(marker);
   }, [isTour, target]);
 
+  // A tour step takes focus when it opens, not when GraphiQL replaces the
+  // element it points at
+  useLayoutEffect(() => {
+    if (isTour) cardRef.current?.focus();
+  }, [isTour]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.key !== 'Escape') return;
       const from = event.target instanceof Element ? event.target : null;
       const inCallout = from !== null && cardRef.current?.contains(from);
-      // A hint only closes on Escape from inside it. The tour isn't modal:
-      // Escape that closes the editor's suggestions, a menu or a dialog
-      // belongs to them.
-      if (isTour ? !inCallout && from?.closest(ESCAPE_OWNERS) : !inCallout) {
-        return;
+      const onTarget = from !== null && target.contains(from);
+      if (isTour) {
+        // The tour isn't modal: Escape that closes the editor's suggestions,
+        // a menu or a dialog belongs to them
+        if (event.defaultPrevented) return;
+        if (!inCallout && from?.closest(ESCAPE_OWNERS)) return;
+      } else {
+        // A hint closes on Escape from inside it or from what it points at,
+        // even when that element's tooltip also closed on the same key
+        if (!inCallout && !onTarget) return;
+        if (event.defaultPrevented && !onTarget) return;
       }
       closeRef.current();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isTour]);
+  }, [isTour, target]);
 
   if (!target.isConnected) return null;
 

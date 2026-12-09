@@ -89,4 +89,20 @@ describe('createOnboardingStore', () => {
     expect(later.canShow('map')).toBe(false);
     expect(later.canShow('run')).toBe(false);
   });
+
+  test.each([-1_000_000, 1.5, Number.NaN])(
+    'counts a stored visit total of %s as none, so the limit still applies',
+    (visits) => {
+      const local = createInMemoryStorage();
+      local.setItem(KEY, JSON.stringify({ run: { visits } }));
+      for (let visit = 1; visit <= MAX_VISITS; visit++) {
+        createOnboardingStore(local, createInMemoryStorage()).recordShown(
+          'run'
+        );
+      }
+      expect(
+        createOnboardingStore(local, createInMemoryStorage()).canShow('run')
+      ).toBe(false);
+    }
+  );
 });

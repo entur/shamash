@@ -5,7 +5,7 @@ export const MAX_VISITS = 3;
 
 const KEY = 'shamash:onboarding';
 const sessionKey = (id: HintId) => `${KEY}:${id}`;
-const HINT_IDS: HintId[] = ['run', 'map'];
+export const HINT_IDS: HintId[] = ['run', 'map'];
 
 interface HintState {
   retired?: boolean;
@@ -62,7 +62,11 @@ const parse = (raw: string | null): State => {
       const { retired, visits } = hint as Record<string, unknown>;
       state[id] = {
         retired: retired === true,
-        visits: typeof visits === 'number' ? visits : 0,
+        // A negative or fractional count would never reach the limit
+        visits:
+          typeof visits === 'number' && Number.isInteger(visits) && visits >= 0
+            ? visits
+            : 0,
       };
     }
     return state;
