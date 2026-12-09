@@ -1,0 +1,119 @@
+import React, { useId } from 'react';
+import {
+  ChevronDownIcon,
+  DropdownMenu,
+  useGraphiQLSettings,
+} from '@graphiql/react';
+import whiteLogo from '../../static/images/entur-white.png';
+import normalLogo from '../../static/images/entur.png';
+import { ENVIRONMENTS, type Environment } from '../../config/environmentHosts';
+import styles from './EnturBrand.module.css';
+
+interface ServiceOption {
+  id: string;
+  name: string;
+}
+
+interface EnturBrandProps {
+  services: ServiceOption[];
+  currentServiceId: string;
+  onServiceChange: (id: string) => void;
+  /** The backend the app talks to. */
+  environment: Environment;
+  /** On localhost the environment comes from the dev server, so it can't be switched. */
+  isLocal: boolean;
+  onEnvironmentChange: (env: Environment) => void;
+}
+
+/**
+ * Rendered in GraphiQL's top bar `brand` slot, to the left of the endpoint URL:
+ * the controls that decide where the query is sent.
+ */
+const EnturBrand: React.FC<EnturBrandProps> = ({
+  services,
+  currentServiceId,
+  onServiceChange,
+  environment,
+  isLocal,
+  onEnvironmentChange,
+}) => {
+  const { resolvedTheme } = useGraphiQLSettings();
+  const hintId = useId();
+  const serviceLabel =
+    services.find((s) => s.id === currentServiceId)?.name ?? currentServiceId;
+  const envLabel = ENVIRONMENTS.find((e) => e.id === environment)?.label;
+  const pillLabel = isLocal ? `Local · ${envLabel}` : envLabel;
+
+  return (
+    <>
+      <img
+        alt="Entur"
+        src={resolvedTheme === 'dark' ? whiteLogo : normalLogo}
+        className={styles.logo}
+      />
+      <span className={styles.divider} aria-hidden="true" />
+
+      <DropdownMenu>
+        <DropdownMenu.Button
+          className={styles.service}
+          aria-label={`Service: ${serviceLabel}`}
+        >
+          {serviceLabel}
+          <ChevronDownIcon className={styles.chevron} aria-hidden="true" />
+        </DropdownMenu.Button>
+        <DropdownMenu.Content>
+          {services.map((service) => (
+            <DropdownMenu.Item
+              key={service.id}
+              role="menuitemradio"
+              aria-checked={service.id === currentServiceId}
+              className={styles.item}
+              onSelect={() => {
+                if (service.id !== currentServiceId)
+                  onServiceChange(service.id);
+              }}
+            >
+              {service.name}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu>
+
+      <DropdownMenu>
+        <DropdownMenu.Button
+          className={styles.env}
+          data-env={isLocal ? 'local' : environment}
+          aria-label={`Environment: ${pillLabel}`}
+        >
+          {pillLabel}
+          <ChevronDownIcon className={styles.chevron} aria-hidden="true" />
+        </DropdownMenu.Button>
+        <DropdownMenu.Content aria-describedby={isLocal ? hintId : undefined}>
+          {ENVIRONMENTS.map((env) => (
+            <DropdownMenu.Item
+              key={env.id}
+              role="menuitemradio"
+              aria-checked={env.id === environment}
+              className={styles.item}
+              disabled={isLocal}
+              onSelect={() => {
+                if (env.id !== environment) onEnvironmentChange(env.id);
+              }}
+            >
+              <span>{env.label}</span>
+              <span className={styles.host}>{env.host}</span>
+            </DropdownMenu.Item>
+          ))}
+          {isLocal && (
+            <p id={hintId} className={styles.hint}>
+              Running locally against {envLabel}. Open the deployed app to
+              switch environment.
+            </p>
+          )}
+        </DropdownMenu.Content>
+      </DropdownMenu>
+    </>
+  );
+};
+
+export default EnturBrand;

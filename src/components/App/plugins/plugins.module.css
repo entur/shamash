@@ -1,0 +1,113 @@
+/* Side panels for the app's own GraphiQL plugins, styled with GraphiQL's tokens
+   so they match the built-in History and Docs panels. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  /* Rows reach into the panel padding, so their text lines up with the header */
+  margin: 0 calc(-1 * var(--px-8));
+  padding: var(--px-4) 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.status:empty {
+  display: none;
+}
+
+.status {
+  display: block;
+  margin: 0;
+  padding-block: var(--px-12);
+  color: oklch(var(--fg-subtle));
+  font-size: var(--font-size-small);
+}
+
+.loading {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  padding: var(--px-24);
+}
+
+.search {
+  padding-block: var(--px-12) var(--px-4);
+}
+
+/* `a.example` outranks GraphiQL's `.graphiql-container a` link colour */
+a.example {
+  display: block;
+  padding: var(--px-6) var(--px-8);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  color: oklch(var(--fg-default));
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-mono);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.example[aria-current='page'] {
+  background: oklch(var(--bg-overlay));
+  color: oklch(var(--fg-strong));
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--px-6) var(--px-8);
+  border: 0;
+  border-bottom: 1px solid oklch(var(--border-default));
+  background: none;
+  color: oklch(var(--fg-default));
+  font-family: var(--font-family);
+  text-align: left;
+  cursor: pointer;
+}
+
+a.example:hover,
+.result:hover {
+  background: oklch(var(--bg-subtle));
+  color: oklch(var(--fg-strong));
+}
+
+a.example:focus-visible,
+.result:focus-visible {
+  outline: 2px solid oklch(var(--accent-blue));
+  outline-offset: -2px;
+}
+
+.resultLabel {
+  color: oklch(var(--fg-strong));
+  font-size: var(--font-size-body);
+}
+
+.resultId {
+  color: oklch(var(--accent-blue));
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-mono);
+}
+
+.resultMeta {
+  color: oklch(var(--fg-subtle));
+  font-size: var(--font-size-small);
+}
+
+.map {
+  flex: 1;
+  min-height: 0;
+  margin: var(--px-12) calc(-1 * var(--px-16)) 0;
+  position: relative;
+}

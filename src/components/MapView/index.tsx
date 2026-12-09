@@ -130,6 +130,12 @@ function getVehiclePositions(responseData) {
     });
 }
 
+function hasFeatures(mapData) {
+  return Object.values(mapData ?? {}).some(
+    (features) => Array.isArray(features) && features.length > 0
+  );
+}
+
 function MapContent({ mapData }) {
   const { current: mapRef } = useMap();
   const cumulativeBoundsRef = useRef<LngLatBoundsLike | null>(null);
@@ -343,6 +349,21 @@ export default function MapView({ response }) {
     >
       <NavigationControl position="top-left" showCompass={false} />
       {enhancedMapData && <MapContent mapData={enhancedMapData} />}
+      {!hasFeatures(enhancedMapData) && (
+        <p
+          style={{
+            position: 'absolute',
+            inset: 'auto 0 0',
+            margin: 0,
+            padding: '8px 12px',
+            background: 'oklch(var(--bg-elevated) / 0.9)',
+            color: 'oklch(var(--fg-muted))',
+            fontSize: 'var(--font-size-small)',
+          }}
+        >
+          No coordinates in this response.
+        </p>
+      )}
     </MapGL>
   );
 }

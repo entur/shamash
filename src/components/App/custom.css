@@ -1,11 +1,3 @@
-@import '@entur/a11y/dist/styles.css';
-@import '@entur/button/dist/styles.css';
-@import '@entur/expand/dist/styles.css';
-@import '@entur/layout/dist/styles.css';
-@import '@entur/loader/dist/styles.css';
-@import '@entur/tooltip/dist/styles.css';
-@import '@entur/typography/dist/styles.css';
-
 html,
 body,
 #root {
@@ -15,12 +7,17 @@ body {
   margin: 0;
   width: 100%;
   overflow: hidden;
+  /* GraphiQL's font, for the few screens outside it (loading, 404) */
+  font-family: 'Roboto', ui-sans-serif, system-ui, sans-serif;
 }
 
 .App {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  /* Monaco's layers reach past the editor; without this, focusing something
+     (e.g. closing the settings dialog) can scroll the whole page out of view */
+  overflow: hidden;
 }
 .graphiql-wrapper {
   flex: 1;

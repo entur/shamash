@@ -1,31 +1,29 @@
-import React, {
-  Suspense,
-  lazy,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { COLLECTIONS_PLUGIN, DEFAULT_PLUGINS, GraphiQL } from 'graphiql';
 import queryString from 'query-string';
 import { graphQLTransport } from '../../utils/graphQLTransport';
-import getPreferredTheme from '../../utils/getPreferredTheme';
 import { createInMemoryStorage } from '../../utils/inMemoryStorage';
 import history from '../../utils/history';
-const GeocoderModal = lazy(() => import('../GeocoderModal'));
+import { exampleHref, navigate, servicePath } from '../../utils/servicePath';
 import './custom.css';
 import findServiceName from '../../utils/findServiceName';
 
 import 'graphiql/style.css';
 
-import MapView from '../MapView';
-import MapPortal from './MapPortal';
 import { ResultListener } from './ResultListener';
 import { InitialOperation } from './InitialOperation';
-import AppToolbar from './AppToolbar';
-
-import whiteLogo from '../../static/images/entur-white.png';
-import normalLogo from '../../static/images/entur.png';
+import EnturBrand from './EnturBrand';
+import { EXAMPLES_PLUGIN, FIND_ID_PLUGIN, MAP_PLUGIN } from './plugins';
+import {
+  AppPluginContext,
+  createFindIdSession,
+} from './plugins/AppPluginContext';
+import { getEnvironment } from '../../config/getEnvironment';
+import {
+  environmentUrl,
+  isLocalhost,
+  type Environment,
+} from '../../config/environmentHosts';
 
 import { NotFound } from './404';
 
@@ -40,9 +38,23 @@ const DEFAULT_SERVICE_ID = 'journey-planner-v3';
 
 // Collections saves to localStorage and shares it across services. The app
 // keeps GraphiQL state in memory, so that a URL always loads what it says.
-const PLUGINS = DEFAULT_PLUGINS.filter(
-  (plugin) => plugin !== COLLECTIONS_PLUGIN
-);
+const PLUGINS = [
+  ...DEFAULT_PLUGINS.filter((plugin) => plugin !== COLLECTIONS_PLUGIN),
+  EXAMPLES_PLUGIN,
+  MAP_PLUGIN,
+  FIND_ID_PLUGIN,
+];
+
+const handleServiceChange = (id: string) => navigate(servicePath(id));
+
+const handleEnvironmentChange = (env: Environment) => {
+  const url = environmentUrl(
+    env,
+    window.location,
+    import.meta.env.BASE_URL || '/'
+  );
+  if (url) navigate(url);
+};
 
 interface AppProps {
   pathname: string;
@@ -59,32 +71,17 @@ export const App: React.FC<AppProps> = ({
   setParameters,
 }) => {
   const { services, enturClientName } = useConfig();
-  const [showGeocoderModal, setShowGeocoderModal] = useState<boolean>(false);
-  const [showMap, setShowMap] = useState<boolean>(false);
-  const [response, setResponse] = useState<any>();
-  const [currentTheme, setCurrentTheme] = useState<string>(getPreferredTheme());
+  const [response, setResponse] = useState<unknown>();
   const [query, setQuery] = useState('');
   const hasInitializedQuery = useRef(false);
   const loadedExampleQuery = useRef<string | null>(null);
   const loadedExampleVariables = useRef<string | null>(null);
+  const urlNeedsUpdate = useRef(false);
 
   const serviceName = findServiceName(pathname, BASE_PATH);
 
   const graphiqlStorage = useMemo(() => createInMemoryStorage(), []);
   const [queryInitialized, setQueryInitialized] = useState(false);
-
-  // Load dark theme CSS once and toggle with body class
-  useEffect(() => {
-    // Import dark theme CSS once on component mount
-    import('../../darktheme.css');
-
-    // Apply or remove dark theme class based on current theme
-    if (currentTheme === 'dark') {
-      document.body.classList.add('dark-theme');
-    } else {
-      document.body.classList.remove('dark-theme');
-    }
-  }, [currentTheme]);
 
   // Redirect to default service if no service is specified or if at root
   useEffect(() => {
@@ -97,12 +94,7 @@ export const App: React.FC<AppProps> = ({
     if (isAtRoot || hasNoService) {
       // Use window.location instead of history.replace for initial redirect
       // This avoids the SecurityError with malformed URLs
-      const basePath = import.meta.env.BASE_URL || '/';
-      const newPath =
-        basePath === '/'
-          ? `/${DEFAULT_SERVICE_ID}`
-          : `${basePath}${DEFAULT_SERVICE_ID}`;
-      window.location.replace(newPath);
+      window.location.replace(servicePath(DEFAULT_SERVICE_ID));
     }
   }, [pathname, serviceName]);
 
@@ -124,79 +116,41 @@ export const App: React.FC<AppProps> = ({
     );
   }, [currentService, enturClientName]);
 
-  const handleServiceChange = (id: string) => {
-    // For development with Vite, use simple relative paths
-    // For production, handle base path correctly
-    const basePath = import.meta.env.BASE_URL || '/';
-
-    // Use window.location for proper navigation instead of custom history
-    window.location.href = basePath === '/' ? `/${id}` : `${basePath}${id}`;
-  };
-
   const editParameter = (key: string, value: any) => {
+    // The editors report the example they were loaded with: keep the short
+    // ?example= URL until the user actually edits something
+    const isLoadedExampleValue =
+      (key === 'query' && value === loadedExampleQuery.current) ||
+      (key === 'variables' && value === loadedExampleVariables.current);
+
+    if (!isLoadedExampleValue) {
+      if (key === 'query') loadedExampleQuery.current = null;
+      if (key === 'variables') loadedExampleVariables.current = null;
+    }
+
     setParameters((prevParameters: Record<string, any>) => {
       if (prevParameters[key] === value) return prevParameters;
 
-      const newParameters = {
-        ...prevParameters,
-        [key]: value,
-      };
+      const newParameters = { ...prevParameters, [key]: value };
+      if (isLoadedExampleValue) return newParameters;
 
-      // Check if this is the same value that was loaded from an example
-      const isLoadedExampleValue =
-        (key === 'query' && value === loadedExampleQuery.current) ||
-        (key === 'variables' && value === loadedExampleVariables.current);
-
-      // Skip URL update if this is just the initial load from example
-      if (!isLoadedExampleValue) {
-        // User made an actual edit - clear example refs and update URL
-        if (key === 'query') {
-          loadedExampleQuery.current = null;
-        }
-        if (key === 'variables') {
-          loadedExampleVariables.current = null;
-        }
-
-        // Remove example param and show full query/variables
-        const urlParameters = { ...newParameters };
-        delete urlParameters.example;
-        history.replace({
-          search: queryString.stringify(urlParameters),
-        });
-      }
-
+      // The editor no longer holds the example: show the full query and
+      // variables in the URL instead
+      delete newParameters.example;
+      urlNeedsUpdate.current = true;
       return newParameters;
     });
   };
 
-  const handleEnvironmentChange = (env: string) => {
-    if (window.location.host.includes('localhost')) {
-      return;
-    }
+  useEffect(() => {
+    if (!urlNeedsUpdate.current) return;
+    urlNeedsUpdate.current = false;
+    history.replace({ search: queryString.stringify(parameters) });
+  }, [parameters]);
 
-    if (env === 'dev') {
-      redirectHost('api.dev.entur.io');
-    } else if (env === 'staging') {
-      redirectHost('api.staging.entur.io');
-    } else if (env === 'prod') {
-      redirectHost('api.entur.io');
-    }
-  };
-
-  const redirectHost = (host: string) => {
-    window.location.href = `${window.location.protocol}//${host}${window.location.pathname}${window.location.search}`;
-  };
-
-  const handleThemeChange = (theme: string) => {
-    window.localStorage.setItem('theme', theme);
-    setCurrentTheme(theme);
-  };
-
-  const toggleMap = () => {
-    setShowMap((prev) => !prev);
-  };
-
-  const [exampleQueries, setExampleQueries] = useState({});
+  const [exampleQueries, setExampleQueries] = useState<Record<string, unknown>>(
+    {}
+  );
 
   // Load example queries dynamically when service changes
   useEffect(() => {
@@ -204,11 +158,9 @@ export const App: React.FC<AppProps> = ({
       if (!currentService?.queries) return;
 
       try {
-        let module;
         const modules = await import.meta.glob('../../queries/**/index.ts');
         const path = `../../queries/${currentService.queries}/index.ts`;
-        module = await modules[path]();
-        setExampleQueries(module);
+        setExampleQueries((await modules[path]()) as Record<string, unknown>);
       } catch (error) {
         console.warn(
           `Failed to load example queries for ${currentService.queries}:`,
@@ -221,25 +173,20 @@ export const App: React.FC<AppProps> = ({
     loadExampleQueries();
   }, [currentService]);
 
-  const handleExampleSelect = (exampleKey: string) => {
-    // Navigate to short URL for the example
-    const basePath = import.meta.env.BASE_URL || '/';
-    const serviceId = currentService?.id || DEFAULT_SERVICE_ID;
-    const url =
-      basePath === '/'
-        ? `/${serviceId}?example=${exampleKey}`
-        : `${basePath}${serviceId}?example=${exampleKey}`;
-    window.location.href = url;
-  };
+  // query-string gives an array for a repeated parameter
+  const currentExample =
+    typeof parameters.example === 'string' ? parameters.example : undefined;
 
-  const searchForId = () => {
-    setShowGeocoderModal(!showGeocoderModal);
-  };
+  // Opening an example reloads the page, so keep the Examples panel open
+  // afterwards. Read once: GraphiQL re-applies it whenever it changes.
+  const [initialVisiblePlugin] = useState(() =>
+    currentExample ? EXAMPLES_PLUGIN : undefined
+  );
 
   useEffect(() => {
     const setInitialQuery = async () => {
       const urlQuery = parameters.query;
-      const exampleKey = parameters.example as string | undefined;
+      const exampleKey = currentExample;
 
       if (urlQuery) {
         // Explicit query parameter takes precedence
@@ -319,11 +266,40 @@ export const App: React.FC<AppProps> = ({
       }
     };
     setInitialQuery();
-  }, [parameters.query, parameters.example, currentService, setParameters]);
+  }, [parameters.query, currentExample, currentService, setParameters]);
 
   const { variables, operationName } = parameters;
 
-  const exampleKeys = Object.keys(exampleQueries || {});
+  // App re-renders on every keystroke; a stable value keeps the plugin panels
+  // (the map especially) from re-rendering with it
+  const currentServiceId = currentService?.id;
+  const [findIdSession] = useState(createFindIdSession);
+  const pluginContext = useMemo(
+    () => ({
+      response,
+      exampleKeys: Object.keys(exampleQueries),
+      currentExample,
+      exampleHref: (key: string) =>
+        exampleHref(currentServiceId ?? DEFAULT_SERVICE_ID, key),
+      findIdSession,
+    }),
+    [response, exampleQueries, currentExample, currentServiceId, findIdSession]
+  );
+
+  // A new element would re-render the top bar on every keystroke
+  const brand = useMemo(
+    () => (
+      <EnturBrand
+        services={services}
+        currentServiceId={currentServiceId ?? DEFAULT_SERVICE_ID}
+        onServiceChange={handleServiceChange}
+        environment={getEnvironment()}
+        isLocal={isLocalhost(window.location)}
+        onEnvironmentChange={handleEnvironmentChange}
+      />
+    ),
+    [services, currentServiceId]
+  );
 
   if (currentService == null || transport == null) {
     return <NotFound />;
@@ -331,19 +307,6 @@ export const App: React.FC<AppProps> = ({
 
   return (
     <div className="App">
-      <AppToolbar
-        logoSrc={currentTheme === 'dark' ? whiteLogo : normalLogo}
-        services={services}
-        currentServiceId={currentService.id}
-        onServiceChange={handleServiceChange}
-        onEnvironmentChange={handleEnvironmentChange}
-        exampleKeys={exampleKeys}
-        onExampleSelect={handleExampleSelect}
-        onToggleMap={toggleMap}
-        onSearchForId={searchForId}
-        currentTheme={currentTheme}
-        onThemeChange={handleThemeChange}
-      />
       <div className="graphiql-wrapper">
         {queryInitialized ? (
           /* GraphiQL reads initialQuery/initialVariables once at mount (uncontrolled
@@ -352,47 +315,33 @@ export const App: React.FC<AppProps> = ({
             in the editor without a remount. Do NOT add key={query}. Query state changes
             on every keystroke and that would remount on each character. A correct fix keys
             on a stable navigation identity; deferred. */
-          <GraphiQL
-            transport={transport}
-            plugins={PLUGINS}
-            storage={graphiqlStorage}
-            brand={currentService.name}
-            forcedTheme={currentTheme === 'dark' ? 'dark' : 'light'}
-            initialQuery={query}
-            initialVariables={variables}
-            onEditQuery={(value) => editParameter('query', value)}
-            onEditVariables={(value) => editParameter('variables', value)}
-            onEditOperationName={(value) =>
-              editParameter('operationName', value)
-            }
-          >
-            <ResultListener onResult={setResponse} />
-            <InitialOperation
-              name={
-                typeof operationName === 'string' ? operationName : undefined
+          <AppPluginContext.Provider value={pluginContext}>
+            <GraphiQL
+              transport={transport}
+              plugins={PLUGINS}
+              visiblePlugin={initialVisiblePlugin}
+              storage={graphiqlStorage}
+              brand={brand}
+              initialQuery={query}
+              initialVariables={variables}
+              onEditQuery={(value) => editParameter('query', value)}
+              onEditVariables={(value) => editParameter('variables', value)}
+              onEditOperationName={(value) =>
+                editParameter('operationName', value)
               }
-            />
-          </GraphiQL>
+            >
+              <ResultListener onResult={setResponse} />
+              <InitialOperation
+                name={
+                  typeof operationName === 'string' ? operationName : undefined
+                }
+              />
+            </GraphiQL>
+          </AppPluginContext.Provider>
         ) : (
           <div className="graphiql-loading">Loading…</div>
         )}
-        <div id="map-portal-root" />
       </div>
-      {showGeocoderModal ? (
-        <Suspense fallback={<div>Loading...</div>}>
-          <GeocoderModal onDismiss={() => setShowGeocoderModal(false)} />
-        </Suspense>
-      ) : null}
-      <MapPortal show={showMap} onClose={() => setShowMap(false)}>
-        {response ? (
-          <MapView response={response} />
-        ) : (
-          <p>
-            No map data available. Run a query that returns geographic data to
-            see the map.
-          </p>
-        )}
-      </MapPortal>
     </div>
   );
 };

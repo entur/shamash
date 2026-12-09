@@ -2,7 +2,7 @@ interface EnturServiceOptions {
   clientName: string;
 }
 
-interface Feature {
+export interface Feature {
   properties: {
     id: string;
     label: string;
@@ -23,7 +23,6 @@ class EnturService {
 
   async getFeatures(
     query: string,
-    _unused?: undefined,
     options: GetFeaturesOptions = {}
   ): Promise<Feature[]> {
     const { limit = 8 } = options;
@@ -32,42 +31,37 @@ class EnturService {
       return [];
     }
 
-    try {
-      const response = await fetch(
-        `https://api.entur.io/geocoder/v3/autocomplete?q=${encodeURIComponent(
-          query
-        )}&limit=${limit}&lang=no`,
-        {
-          headers: {
-            'ET-Client-Name': this.clientName,
-          },
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+    const response = await fetch(
+      `https://api.entur.io/geocoder/v3/autocomplete?q=${encodeURIComponent(
+        query
+      )}&limit=${limit}&lang=no`,
+      {
+        headers: {
+          'ET-Client-Name': this.clientName,
+        },
       }
+    );
 
-      const data = await response.json();
-
-      return (
-        data.features?.map((feature: any) => ({
-          properties: {
-            id: feature.properties.id,
-            label:
-              feature.properties.names?.display ??
-              feature.properties.names?.default,
-            category: [
-              ...(feature.properties.stopPlaceTypes ?? []),
-              ...(feature.properties.categories ?? []),
-            ],
-          },
-        })) || []
-      );
-    } catch (error) {
-      console.error('Error fetching features:', error);
-      return [];
+    if (!response.ok) {
+      throw new Error(`Geocoder responded with ${response.status}`);
     }
+
+    const data = await response.json();
+
+    return (
+      data.features?.map((feature: any) => ({
+        properties: {
+          id: feature.properties.id,
+          label:
+            feature.properties.names?.display ??
+            feature.properties.names?.default,
+          category: [
+            ...(feature.properties.stopPlaceTypes ?? []),
+            ...(feature.properties.categories ?? []),
+          ],
+        },
+      })) || []
+    );
   }
 }
 
