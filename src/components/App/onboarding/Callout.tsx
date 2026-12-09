@@ -45,6 +45,22 @@ const ARROW = {
 const ESCAPE_OWNERS =
   '.monaco-editor, [role="menu"], [role="listbox"], [role="dialog"]';
 
+// The tour isn't modal: Escape that closes the editor's suggestions, a menu
+// or a dialog belongs to them
+const escapeClosesTour = (
+  event: KeyboardEvent,
+  from: Element | null,
+  inCallout: boolean
+) => !event.defaultPrevented && (inCallout || !from?.closest(ESCAPE_OWNERS));
+
+// A hint closes on Escape from what it points at, even when that element's
+// tooltip also closed on the same key, or from inside the hint itself
+const escapeClosesHint = (
+  event: KeyboardEvent,
+  inCallout: boolean,
+  onTarget: boolean
+) => onTarget || (inCallout && !event.defaultPrevented);
+
 /** A small card pointing at an element on the page, for hints and tour steps. */
 export const Callout: React.FC<CalloutProps> = ({
   target,
@@ -126,19 +142,11 @@ export const Callout: React.FC<CalloutProps> = ({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       const from = event.target instanceof Element ? event.target : null;
-      const inCallout = from !== null && cardRef.current?.contains(from);
-      const onTarget = from !== null && target.contains(from);
-      if (isTour) {
-        // The tour isn't modal: Escape that closes the editor's suggestions,
-        // a menu or a dialog belongs to them
-        if (event.defaultPrevented) return;
-        if (!inCallout && from?.closest(ESCAPE_OWNERS)) return;
-      } else {
-        // A hint closes on Escape from inside it or from what it points at,
-        // even when that element's tooltip also closed on the same key
-        if (!inCallout && !onTarget) return;
-        if (event.defaultPrevented && !onTarget) return;
-      }
+      const inCallout = from !== null && !!cardRef.current?.contains(from);
+      const closes = isTour
+        ? escapeClosesTour(event, from, inCallout)
+        : escapeClosesHint(event, inCallout, target.contains(from));
+      if (!closes) return;
       closeRef.current();
     };
     document.addEventListener('keydown', onKeyDown);

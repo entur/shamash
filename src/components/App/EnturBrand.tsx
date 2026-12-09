@@ -127,7 +127,7 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
         <span className={styles.helpMark} aria-hidden="true">
           ?
         </span>
-        Tour
+        <span>Tour</span>
       </button>
     </>
   );
