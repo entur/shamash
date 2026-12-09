@@ -9,6 +9,9 @@ const settings = vi.hoisted(() => ({ resolvedTheme: 'light' }));
 vi.mock('@graphiql/react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@graphiql/react')>()),
   useGraphiQLSettings: () => settings,
+  // The real dialog needs GraphiQL around it; targets.test.tsx covers that
+  SettingsDialog: ({ open }: { open: boolean }) =>
+    open ? <div role="dialog" aria-label="Settings" /> : null,
 }));
 vi.mock('../../static/images/entur.png', () => ({ default: 'entur.png' }));
 vi.mock('../../static/images/entur-white.png', () => ({
@@ -146,5 +149,17 @@ describe('EnturBrand', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Show tour' }));
     expect(onShowTour).toHaveBeenCalledTimes(1);
+  });
+
+  test('opens the settings from a labelled button', async () => {
+    renderBrand({});
+    const button = screen.getByRole('button', { name: 'Settings' });
+    expect(button).toHaveTextContent('Settings');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await userEvent.click(button);
+    expect(
+      screen.getByRole('dialog', { name: 'Settings' })
+    ).toBeInTheDocument();
   });
 });

@@ -86,7 +86,7 @@
   background: var(--standard-blue);
 }
 
-.help {
+.pill {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -104,6 +104,16 @@
   cursor: pointer;
 }
 
+.pill:not(.help) {
+  padding-left: var(--px-8);
+  border-color: oklch(var(--fg-subtle));
+}
+
+.settingsIcon {
+  width: 16px;
+  height: 16px;
+}
+
 .helpMark {
   display: inline-flex;
   align-items: center;
@@ -116,9 +126,13 @@
   font-size: 12px;
 }
 
-.help:focus-visible {
+.pill:focus-visible {
   outline: 2px solid oklch(var(--accent-blue));
   outline-offset: 2px;
+}
+
+.pill:hover {
+  background: oklch(var(--bg-subtle));
 }
 
 .help:hover {

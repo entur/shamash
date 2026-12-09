@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { GraphiQL } from 'graphiql';
@@ -86,5 +86,21 @@ describe('onboarding targets in GraphiQL', () => {
     expect(screen.getByRole('button', { name: 'Hide Map' })).toBe(
       findTarget('map')
     );
+  });
+
+  test("opens GraphiQL's settings from the top bar", async () => {
+    const { container } = renderGraphiQL();
+    const topBar = container.querySelector<HTMLElement>('.graphiql-top-bar')!;
+    const button = within(topBar).getByRole('button', { name: 'Settings' });
+
+    await userEvent.click(button);
+    const dialog = await screen.findByRole('dialog', { name: 'Settings' });
+    expect(
+      within(dialog).getByRole('heading', { name: 'Persist headers' })
+    ).toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(button).toHaveFocus();
   });
 });

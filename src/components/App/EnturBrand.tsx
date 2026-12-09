@@ -1,7 +1,9 @@
-import React, { useId } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import {
   ChevronDownIcon,
   DropdownMenu,
+  SettingsDialog,
+  SettingsIcon,
   useGraphiQLSettings,
 } from '@graphiql/react';
 import whiteLogo from '../../static/images/entur-white.png';
@@ -42,6 +44,8 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
 }) => {
   const { resolvedTheme } = useGraphiQLSettings();
   const hintId = useId();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsButtonRef = useRef<HTMLButtonElement>(null);
   const serviceLabel =
     services.find((s) => s.id === currentServiceId)?.name ?? currentServiceId;
   const envLabel = ENVIRONMENTS.find((e) => e.id === environment)?.label;
@@ -118,9 +122,28 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
         </DropdownMenu.Content>
       </DropdownMenu>
 
+      {/* GraphiQL's own gear sits at the foot of the plugin rail, where it's
+          easy to miss; custom.css hides that one. Its Ctrl/Cmd + , shortcut
+          still opens GraphiQL's copy of the same dialog. */}
+      <button
+        ref={settingsButtonRef}
+        type="button"
+        className={styles.pill}
+        onClick={() => setSettingsOpen(true)}
+      >
+        <SettingsIcon className={styles.settingsIcon} aria-hidden="true" />
+        <span>Settings</span>
+      </button>
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        showPersistHeadersSettings
+        restoreFocusRef={settingsButtonRef}
+      />
+
       <button
         type="button"
-        className={styles.help}
+        className={`${styles.pill} ${styles.help}`}
         aria-label="Show tour"
         onClick={onShowTour}
       >
