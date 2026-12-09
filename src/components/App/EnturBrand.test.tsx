@@ -66,7 +66,9 @@ describe('EnturBrand', () => {
     const pill = screen.getByRole('button', {
       name: 'Environment: Local · Dev',
     });
-    expect(pill.dataset.env).toBe('local');
+    // Coloured by the backend, so local against prod still shows prod
+    expect(pill.dataset.env).toBe('dev');
+    expect(pill).toHaveAttribute('data-local');
 
     await userEvent.click(pill);
     const prod = await screen.findByRole('menuitemradio', { name: /Prod/ });
@@ -129,6 +131,13 @@ describe('EnturBrand', () => {
 
     expect(onServiceChange).not.toHaveBeenCalled();
     expect(onEnvironmentChange).not.toHaveBeenCalled();
+  });
+
+  test('labels the tour button so it reads as more than a symbol', () => {
+    renderBrand({});
+    expect(screen.getByRole('button', { name: 'Show tour' })).toHaveTextContent(
+      'Tour'
+    );
   });
 
   test('opens the tour from the "?" button', async () => {

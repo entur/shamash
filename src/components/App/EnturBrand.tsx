@@ -86,7 +86,8 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
       <DropdownMenu>
         <DropdownMenu.Button
           className={styles.env}
-          data-env={isLocal ? 'local' : environment}
+          data-env={environment}
+          data-local={isLocal ? '' : undefined}
           aria-label={`Environment: ${pillLabel}`}
         >
           {pillLabel}
@@ -121,10 +122,12 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
         type="button"
         className={styles.help}
         aria-label="Show tour"
-        title="Show tour"
         onClick={onShowTour}
       >
-        ?
+        <span className={styles.helpMark} aria-hidden="true">
+          ?
+        </span>
+        Tour
       </button>
     </>
   );
