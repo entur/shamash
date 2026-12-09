@@ -1,4 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { GraphiQL } from 'graphiql';
 import queryString from 'query-string';
 import { graphQLTransport } from '../../utils/graphQLTransport';
@@ -13,6 +19,7 @@ import 'graphiql/style.css';
 import { ResultListener } from './ResultListener';
 import { InitialOperation } from './InitialOperation';
 import EnturBrand from './EnturBrand';
+import { Onboarding, createOnboardingStore } from './onboarding';
 import { EXAMPLES_PLUGIN, PLUGINS } from './plugins';
 import {
   AppPluginContext,
@@ -277,6 +284,11 @@ export const App: React.FC<AppProps> = ({
     [response, exampleQueries, currentExample, currentServiceId, findIdSession]
   );
 
+  const [tourOpen, setTourOpen] = useState(false);
+  const [onboardingStore] = useState(() => createOnboardingStore());
+  const showTour = useCallback(() => setTourOpen(true), []);
+  const closeTour = useCallback(() => setTourOpen(false), []);
+
   // A new element would re-render the top bar on every keystroke
   const brand = useMemo(
     () => (
@@ -287,9 +299,10 @@ export const App: React.FC<AppProps> = ({
         environment={getEnvironment()}
         isLocal={isLocalhost(window.location)}
         onEnvironmentChange={handleEnvironmentChange}
+        onShowTour={showTour}
       />
     ),
-    [services, currentServiceId]
+    [services, currentServiceId, showTour]
   );
 
   if (currentService == null || transport == null) {
@@ -322,6 +335,12 @@ export const App: React.FC<AppProps> = ({
               }
             >
               <ResultListener onResult={setResponse} />
+              <Onboarding
+                response={response}
+                tourOpen={tourOpen}
+                onTourClose={closeTour}
+                store={onboardingStore}
+              />
               <InitialOperation
                 name={
                   typeof operationName === 'string' ? operationName : undefined

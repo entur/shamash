@@ -29,6 +29,7 @@ const renderBrand = (props: Partial<React.ComponentProps<typeof EnturBrand>>) =>
       environment="dev"
       isLocal={false}
       onEnvironmentChange={vi.fn()}
+      onShowTour={vi.fn()}
       {...props}
     />
   );
@@ -128,5 +129,13 @@ describe('EnturBrand', () => {
 
     expect(onServiceChange).not.toHaveBeenCalled();
     expect(onEnvironmentChange).not.toHaveBeenCalled();
+  });
+
+  test('opens the tour from the "?" button', async () => {
+    const onShowTour = vi.fn();
+    renderBrand({ onShowTour });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show tour' }));
+    expect(onShowTour).toHaveBeenCalledTimes(1);
   });
 });

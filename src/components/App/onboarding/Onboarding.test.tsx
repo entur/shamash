@@ -1,0 +1,220 @@
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { createInMemoryStorage } from '../../../utils/inMemoryStorage';
+import { MAP_PLUGIN } from '../plugins';
+import { Onboarding } from './Onboarding';
+import { createOnboardingStore, type OnboardingStore } from './onboardingStore';
+
+const graphiql = vi.hoisted(() => ({
+  state: {} as Record<string, unknown>,
+}));
+
+vi.mock('@graphiql/react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@graphiql/react')>()),
+  useGraphiQL: (select: (state: unknown) => unknown) => select(graphiql.state),
+  usePortalContainer: () => undefined,
+  isMacOs: false,
+}));
+
+const RUN_TEXT =
+  'Run the query here to see the result. Shortcut: Ctrl + Enter.';
+const MAP_TEXT = 'See the trips and stops from this result on a map.';
+
+const trip = {
+  data: {
+    trip: {
+      tripPatterns: [
+        {
+          legs: [
+            { mode: 'bus', pointsOnLink: { points: '_p~iF~ps|U_ulLnnqC' } },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+// The elements GraphiQL and EnturBrand render, as the onboarding finds them
+const PAGE = `
+  <button data-tour="service">Service</button>
+  <button aria-label="Run operation">Run</button>
+  <button aria-label="Show tour">?</button>
+  <nav class="graphiql-activity-rail">
+    <button aria-label="Show Examples"></button>
+    <button aria-label="Show Map"></button>
+    <button aria-label="Show Search for ID"></button>
+  </nav>
+`;
+
+let page: HTMLElement;
+let store: OnboardingStore;
+
+beforeEach(() => {
+  page = document.createElement('div');
+  page.innerHTML = PAGE;
+  document.body.append(page);
+  store = createOnboardingStore(
+    createInMemoryStorage(),
+    createInMemoryStorage()
+  );
+  graphiql.state = {
+    queryEditor: {},
+    isFetching: false,
+    visiblePlugin: null,
+  };
+});
+
+afterEach(() => page.remove());
+
+const setup = (
+  props: Partial<React.ComponentProps<typeof Onboarding>> = {}
+) => {
+  const all = {
+    response: undefined,
+    tourOpen: false,
+    onTourClose: vi.fn(),
+    store,
+    ...props,
+  };
+  const view = render(<Onboarding {...all} />);
+  return {
+    ...view,
+    update: (next: Partial<typeof all>) => {
+      Object.assign(all, next);
+      view.rerender(<Onboarding {...all} />);
+    },
+  };
+};
+
+describe('Run hint', () => {
+  test('shows once the editor is ready, and retires when a query runs', () => {
+    graphiql.state.queryEditor = null;
+    const { update } = setup();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    graphiql.state.queryEditor = {};
+    update({});
+    expect(screen.getByRole('status')).toHaveTextContent(RUN_TEXT);
+
+    graphiql.state.isFetching = true;
+    update({});
+    expect(screen.queryByText(RUN_TEXT)).not.toBeInTheDocument();
+    expect(store.canShow('run')).toBe(false);
+  });
+
+  test('retires when a response arrives, errors included', () => {
+    const { update } = setup();
+    update({ response: { errors: [{ message: 'Bad query' }] } });
+    expect(screen.queryByText(RUN_TEXT)).not.toBeInTheDocument();
+    expect(store.canShow('run')).toBe(false);
+  });
+
+  test('retires when closed', async () => {
+    setup();
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText(RUN_TEXT)).not.toBeInTheDocument();
+    expect(store.canShow('run')).toBe(false);
+  });
+
+  test('does not show once retired', () => {
+    store.retire('run');
+    setup();
+    expect(screen.queryByText(RUN_TEXT)).not.toBeInTheDocument();
+  });
+
+  test('does not show when the Run button is missing', () => {
+    page.querySelector('[aria-label="Run operation"]')?.remove();
+    setup();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+});
+
+describe('Map hint', () => {
+  test('shows after a result the map can draw, then retires when Map opens', () => {
+    const { update } = setup();
+    update({ response: trip });
+    expect(screen.getByRole('status')).toHaveTextContent(MAP_TEXT);
+
+    graphiql.state.visiblePlugin = MAP_PLUGIN;
+    update({});
+    expect(screen.queryByText(MAP_TEXT)).not.toBeInTheDocument();
+    expect(store.canShow('map')).toBe(false);
+  });
+
+  test('does not show after a result with nothing to draw', () => {
+    const { update } = setup();
+    update({ response: { errors: [{ message: 'x' }] } });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  test('only one hint shows at a time', () => {
+    const { update } = setup();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    update({ response: trip });
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent(MAP_TEXT);
+  });
+});
+
+describe('Tour', () => {
+  test('walks through all five steps, then retires both hints', async () => {
+    const onTourClose = vi.fn();
+    setup({ tourOpen: true, onTourClose });
+
+    const dialog = screen.getByRole('dialog', { name: 'Tour' });
+    expect(dialog).toHaveTextContent('1 of 5');
+    expect(dialog).toHaveTextContent(
+      'Pick which Entur API to query, and whether to use dev, staging or production.'
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Back' })
+    ).not.toBeInTheDocument();
+
+    for (let step = 2; step <= 5; step++) {
+      await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+      expect(screen.getByRole('dialog')).toHaveTextContent(`${step} of 5`);
+    }
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Find the ID of a stop place, quay or other place to use in your query.'
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onTourClose).toHaveBeenCalledTimes(1);
+    expect(store.canShow('run')).toBe(false);
+    expect(store.canShow('map')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Show tour' })).toHaveFocus();
+  });
+
+  test('Back returns to the previous step', async () => {
+    setup({ tourOpen: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('1 of 5');
+  });
+
+  test('skips a step whose target is missing', () => {
+    page.querySelector('[data-tour="service"]')?.remove();
+    setup({ tourOpen: true });
+    expect(screen.getByRole('dialog')).toHaveTextContent('1 of 4');
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Run the query to see the result. Shortcut: Ctrl + Enter.'
+    );
+  });
+
+  test('hides a showing hint, which does not come back afterwards', async () => {
+    const onTourClose = vi.fn();
+    const { update } = setup({ onTourClose });
+    expect(screen.getByRole('status')).toHaveTextContent(RUN_TEXT);
+
+    update({ tourOpen: true });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    expect(onTourClose).toHaveBeenCalledTimes(1);
+    update({ tourOpen: false, response: trip });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});

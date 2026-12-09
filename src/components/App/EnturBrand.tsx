@@ -23,6 +23,8 @@ interface EnturBrandProps {
   /** On localhost the environment comes from the dev server, so it can't be switched. */
   isLocal: boolean;
   onEnvironmentChange: (env: Environment) => void;
+  /** Opens the tour of where things are. */
+  onShowTour: () => void;
 }
 
 /**
@@ -36,6 +38,7 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
   environment,
   isLocal,
   onEnvironmentChange,
+  onShowTour,
 }) => {
   const { resolvedTheme } = useGraphiQLSettings();
   const hintId = useId();
@@ -113,6 +116,16 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
           )}
         </DropdownMenu.Content>
       </DropdownMenu>
+
+      <button
+        type="button"
+        className={styles.help}
+        aria-label="Show tour"
+        title="Show tour"
+        onClick={onShowTour}
+      >
+        ?
+      </button>
     </>
   );
 };

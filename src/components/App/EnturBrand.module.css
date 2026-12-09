@@ -63,6 +63,26 @@
   color: var(--standard-blue);
 }
 
+.help {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border: 1px solid oklch(var(--border-muted));
+  border-radius: 50%;
+  background: none;
+  color: oklch(var(--fg-muted));
+  font-family: var(--font-family);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.help:hover {
+  border-color: oklch(var(--border-strong));
+  color: oklch(var(--fg-strong));
+}
+
 .chevron {
   width: 10px;
   height: 10px;

@@ -62,6 +62,7 @@ describe('onboarding targets in GraphiQL', () => {
             environment="dev"
             isLocal={false}
             onEnvironmentChange={vi.fn()}
+            onShowTour={vi.fn()}
           />
           <ExecuteButton />
           <ActivityRail />
