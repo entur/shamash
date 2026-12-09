@@ -67,13 +67,13 @@ for the tour gives one consistent look with no new dependency.
 Callouts attach to existing GraphiQL elements, found by their accessible
 names:
 
-| Target         | Selector                                                   |
-| -------------- | ---------------------------------------------------------- |
-| Run            | `button[aria-label="Run operation"]` (or `"Stop operation"` while running) |
-| Map            | `.graphiql-activity-rail [aria-label$=" Map"]`            |
-| Search for ID  | `.graphiql-activity-rail [aria-label$=" Search for ID"]`  |
-| Examples       | `.graphiql-activity-rail [aria-label$=" Examples"]`       |
-| Service / env  | our own `EnturBrand` elements (a `data-tour` attribute)   |
+| Target        | Selector                                                                   |
+| ------------- | -------------------------------------------------------------------------- |
+| Run           | `button[aria-label="Run operation"]` (or `"Stop operation"` while running) |
+| Map           | `.graphiql-activity-rail [aria-label$=" Map"]`                             |
+| Search for ID | `.graphiql-activity-rail [aria-label$=" Search for ID"]`                   |
+| Examples      | `.graphiql-activity-rail [aria-label$=" Examples"]`                        |
+| Service / env | our own `EnturBrand` elements (a `data-tour` attribute)                    |
 
 The rail labels are `Show <title>` / `Hide <title>`, built from our plugin
 titles in `src/components/App/plugins/index.ts`. Selectors live in one
