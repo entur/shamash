@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { COLLECTIONS_PLUGIN, DEFAULT_PLUGINS, GraphiQL } from 'graphiql';
+import { GraphiQL } from 'graphiql';
 import queryString from 'query-string';
 import { graphQLTransport } from '../../utils/graphQLTransport';
 import { createInMemoryStorage } from '../../utils/inMemoryStorage';
@@ -13,7 +13,7 @@ import 'graphiql/style.css';
 import { ResultListener } from './ResultListener';
 import { InitialOperation } from './InitialOperation';
 import EnturBrand from './EnturBrand';
-import { EXAMPLES_PLUGIN, FIND_ID_PLUGIN, MAP_PLUGIN } from './plugins';
+import { EXAMPLES_PLUGIN, PLUGINS } from './plugins';
 import {
   AppPluginContext,
   createFindIdSession,
@@ -35,15 +35,6 @@ import {
 
 const BASE_PATH = process.env.PUBLIC_URL || '';
 const DEFAULT_SERVICE_ID = 'journey-planner-v3';
-
-// Collections saves to localStorage and shares it across services. The app
-// keeps GraphiQL state in memory, so that a URL always loads what it says.
-const PLUGINS = [
-  ...DEFAULT_PLUGINS.filter((plugin) => plugin !== COLLECTIONS_PLUGIN),
-  EXAMPLES_PLUGIN,
-  MAP_PLUGIN,
-  FIND_ID_PLUGIN,
-];
 
 const handleServiceChange = (id: string) => navigate(servicePath(id));
 

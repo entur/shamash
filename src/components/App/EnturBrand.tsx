@@ -56,6 +56,7 @@ const EnturBrand: React.FC<EnturBrandProps> = ({
       <DropdownMenu>
         <DropdownMenu.Button
           className={styles.service}
+          data-tour="service"
           aria-label={`Service: ${serviceLabel}`}
         >
           {serviceLabel}
