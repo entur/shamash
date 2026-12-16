@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { ExamplesPanel, MapPanel } from './panels';
 import {
@@ -24,6 +25,7 @@ const renderWith = (
         response: undefined,
         exampleKeys: [],
         exampleHref: (key) => `/journey-planner-v3?example=${key}`,
+        openExample: () => false,
         findIdSession: createFindIdSession(),
         ...value,
       }}
@@ -45,7 +47,47 @@ describe('ExamplesPanel', () => {
     expect(screen.getAllByRole('link')).toHaveLength(2);
   });
 
-  test('marks the example the page was opened with', () => {
+  // Returns whether the click was left to the browser (which follows the link)
+  const clickExample = async (opened: boolean, modifier = '') => {
+    const openExample = vi.fn(() => opened);
+    renderWith(<ExamplesPanel />, { exampleKeys: ['tripQuery'], openExample });
+    let followed = false;
+    const onClick = (event: MouseEvent) => {
+      followed = !event.defaultPrevented;
+      event.preventDefault(); // jsdom can't navigate
+    };
+    window.addEventListener('click', onClick);
+    const user = userEvent.setup();
+    if (modifier) await user.keyboard(`{${modifier}>}`);
+    await user.click(screen.getByRole('link', { name: 'tripQuery' }));
+    window.removeEventListener('click', onClick);
+    return { openExample, followed };
+  };
+
+  test('opens an example in place on a plain click', async () => {
+    const { openExample, followed } = await clickExample(true);
+
+    expect(openExample).toHaveBeenCalledWith('tripQuery');
+    expect(followed).toBe(false);
+  });
+
+  test('follows the link when the example cannot open in place', async () => {
+    const { followed } = await clickExample(false);
+
+    expect(followed).toBe(true);
+  });
+
+  test.each(['Meta', 'Control', 'Shift', 'Alt'])(
+    'leaves a %s-click to the browser',
+    async (modifier) => {
+      const { openExample, followed } = await clickExample(true, modifier);
+
+      expect(openExample).not.toHaveBeenCalled();
+      expect(followed).toBe(true);
+    }
+  );
+
+  test('marks the example that is open', () => {
     renderWith(<ExamplesPanel />, {
       exampleKeys: ['tripQuery', 'stopPlaceQuery'],
       currentExample: 'stopPlaceQuery',

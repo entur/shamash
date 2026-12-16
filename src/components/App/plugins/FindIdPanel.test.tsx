@@ -33,6 +33,7 @@ const renderPanel = (session: FindIdSession = createFindIdSession()) =>
         response: undefined,
         exampleKeys: [],
         exampleHref: () => '#',
+        openExample: () => false,
         findIdSession: session,
       }}
     >

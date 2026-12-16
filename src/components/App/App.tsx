@@ -13,11 +13,18 @@ import history from '../../utils/history';
 import { exampleHref, navigate, servicePath } from '../../utils/servicePath';
 import './custom.css';
 import findServiceName from '../../utils/findServiceName';
+import {
+  exampleContent,
+  loadEditorContent,
+  type EditorContent,
+  type ExampleQuery,
+} from '../../utils/editorContent';
 
 import 'graphiql/style.css';
 
 import { ResultListener } from './ResultListener';
 import { InitialOperation } from './InitialOperation';
+import { EditorLoader, type EditorLoaderHandle } from './EditorLoader';
 import EnturBrand from './EnturBrand';
 import { Onboarding, createOnboardingStore } from './onboarding';
 import { EXAMPLES_PLUGIN, PLUGINS } from './plugins';
@@ -72,8 +79,11 @@ export const App: React.FC<AppProps> = ({
   const [response, setResponse] = useState<unknown>();
   const [query, setQuery] = useState('');
   const hasInitializedQuery = useRef(false);
-  const loadedExampleQuery = useRef<string | null>(null);
-  const loadedExampleVariables = useRef<string | null>(null);
+  // What the editors were last loaded with, until the user edits it
+  const loadedContent = useRef<EditorContent | null>(null);
+  const editorLoader = useRef<EditorLoaderHandle>(null);
+  const isLoadingEditors = useRef(false);
+  const lastNavigation = useRef(0);
   const urlNeedsUpdate = useRef(false);
 
   const serviceName = findServiceName(pathname, BASE_PATH);
@@ -114,26 +124,30 @@ export const App: React.FC<AppProps> = ({
     );
   }, [currentService, enturClientName]);
 
-  const editParameter = (key: string, value: any) => {
-    // The editors report the example they were loaded with: keep the short
-    // ?example= URL until the user actually edits something
-    const isLoadedExampleValue =
-      (key === 'query' && value === loadedExampleQuery.current) ||
-      (key === 'variables' && value === loadedExampleVariables.current);
+  const editParameter = (key: keyof EditorContent, value: string) => {
+    if (isLoadingEditors.current) return;
 
-    if (!isLoadedExampleValue) {
-      if (key === 'query') loadedExampleQuery.current = null;
-      if (key === 'variables') loadedExampleVariables.current = null;
+    // The editors also report what they were loaded with: keep the URL (a
+    // short ?example= one, say) until the user actually edits something
+    const loaded = loadedContent.current;
+    if (loaded) {
+      // GraphiQL finds the operation name in the loaded query by itself
+      if (key === 'operationName') loaded.operationName ??= value;
+      if (loaded[key] === value) return;
     }
+    loadedContent.current = null;
 
     setParameters((prevParameters: Record<string, any>) => {
       if (prevParameters[key] === value) return prevParameters;
 
-      const newParameters = { ...prevParameters, [key]: value };
-      if (isLoadedExampleValue) return newParameters;
-
-      // The editor no longer holds the example: show the full query and
-      // variables in the URL instead
+      // The editors no longer hold what the URL says: show the full query and
+      // variables in it instead
+      const newParameters: Record<string, any> = {
+        ...(loaded && { query: loaded.query }),
+        ...(loaded?.variables && { variables: loaded.variables }),
+        ...prevParameters,
+        [key]: value,
+      };
       delete newParameters.example;
       urlNeedsUpdate.current = true;
       return newParameters;
@@ -146,9 +160,9 @@ export const App: React.FC<AppProps> = ({
     history.replace({ search: queryString.stringify(parameters) });
   }, [parameters]);
 
-  const [exampleQueries, setExampleQueries] = useState<Record<string, unknown>>(
-    {}
-  );
+  const [exampleQueries, setExampleQueries] = useState<
+    Record<string, ExampleQuery>
+  >({});
 
   // Load example queries dynamically when service changes
   useEffect(() => {
@@ -158,7 +172,9 @@ export const App: React.FC<AppProps> = ({
       try {
         const modules = await import.meta.glob('../../queries/**/index.ts');
         const path = `../../queries/${currentService.queries}/index.ts`;
-        setExampleQueries((await modules[path]()) as Record<string, unknown>);
+        setExampleQueries(
+          (await modules[path]()) as Record<string, ExampleQuery>
+        );
       } catch (error) {
         console.warn(
           `Failed to load example queries for ${currentService.queries}:`,
@@ -175,8 +191,8 @@ export const App: React.FC<AppProps> = ({
   const currentExample =
     typeof parameters.example === 'string' ? parameters.example : undefined;
 
-  // Opening an example reloads the page, so keep the Examples panel open
-  // afterwards. Read once: GraphiQL re-applies it whenever it changes.
+  // Show the Examples panel when the page is opened from a link to an example.
+  // Read once: GraphiQL re-applies it whenever it changes.
   const [initialVisiblePlugin] = useState(() =>
     currentExample ? EXAMPLES_PLUGIN : undefined
   );
@@ -184,76 +200,24 @@ export const App: React.FC<AppProps> = ({
   useEffect(() => {
     const setInitialQuery = async () => {
       const urlQuery = parameters.query;
-      const exampleKey = currentExample;
 
       if (urlQuery) {
         // Explicit query parameter takes precedence
         setQuery(urlQuery);
         setQueryInitialized(true);
         hasInitializedQuery.current = true;
-      } else if (exampleKey && currentService && !hasInitializedQuery.current) {
-        // Load example query by key from URL (e.g., ?example=tripQuery)
-        // Keep short URL in address bar - only expands when user makes edits
-        try {
-          const modules = await import.meta.glob('../../queries/**/index.ts');
-          const path = `../../queries/${currentService.queries}/index.ts`;
-          const module = (await modules[path]()) as Record<
-            string,
-            { query: string; variables?: object }
-          >;
-
-          const exampleQuery = module[exampleKey];
-          if (exampleQuery) {
-            // Store loaded values to detect when user makes actual edits
-            loadedExampleQuery.current = exampleQuery.query;
-            setQuery(exampleQuery.query);
-            if (exampleQuery.variables) {
-              const variablesJson = JSON.stringify(
-                exampleQuery.variables,
-                null,
-                2
-              );
-              loadedExampleVariables.current = variablesJson;
-              // Set variables in state without updating URL (keeps short URL)
-              setParameters((prev) => ({
-                ...prev,
-                variables: variablesJson,
-              }));
-            }
-          } else {
-            console.warn(
-              `Example query "${exampleKey}" not found for ${currentService.queries}`
-            );
-            // Fall back to default query
-            const defaultModules = await import.meta.glob(
-              '../../queries/**/*.ts'
-            );
-            const defaultPath = `../../queries/${currentService.queries}/${currentService.defaultQuery}.ts`;
-            const defaultModule = (await defaultModules[defaultPath]()) as {
-              default: { query: string };
-            };
-            setQuery(defaultModule.default.query);
-          }
-        } catch (error) {
-          console.warn(`Failed to load example query "${exampleKey}":`, error);
-          setQuery('');
-        }
-        setQueryInitialized(true);
-        hasInitializedQuery.current = true;
       } else if (currentService && !hasInitializedQuery.current) {
-        // Only load default query on initial load, not when user clears the query
-        try {
-          let module;
-          const modules = await import.meta.glob('../../queries/**/*.ts');
-          const path = `../../queries/${currentService.queries}/${currentService.defaultQuery}.ts`;
-          module = await modules[path]();
-          setQuery(module.default.query);
-        } catch (error) {
-          console.warn(
-            `Failed to load default query for ${currentService.id}:`,
-            error
-          );
-          setQuery('');
+        // Only on initial load, not when the user clears the query. The URL
+        // stays as it is until the user makes edits.
+        const content = await loadEditorContent(
+          { example: currentExample, variables: parameters.variables },
+          currentService
+        );
+        loadedContent.current = content;
+        setQuery(content.query);
+        if (content.variables) {
+          // Set variables in state without updating URL (keeps short URL)
+          setParameters((prev) => ({ ...prev, variables: content.variables }));
         }
         setQueryInitialized(true);
         hasInitializedQuery.current = true;
@@ -264,7 +228,60 @@ export const App: React.FC<AppProps> = ({
       }
     };
     setInitialQuery();
-  }, [parameters.query, currentExample, currentService, setParameters]);
+  }, [
+    parameters.query,
+    parameters.variables,
+    currentExample,
+    currentService,
+    setParameters,
+  ]);
+
+  const loadEditors = useCallback((content: EditorContent) => {
+    isLoadingEditors.current = true;
+    try {
+      if (!editorLoader.current?.load(content)) return false;
+    } finally {
+      isLoadingEditors.current = false;
+    }
+    loadedContent.current = { ...content };
+    setResponse(undefined);
+    return true;
+  }, []);
+
+  const openExample = useCallback(
+    (key: string) => {
+      const example = exampleQueries[key];
+      if (!example || !loadEditors(exampleContent(example))) return false;
+
+      lastNavigation.current += 1;
+      const search = `?${queryString.stringify({ example: key })}`;
+      // Like a link: opening what is already open adds no history entry
+      if (search !== window.location.search) history.push({ search });
+      setParameters({ example: key });
+      return true;
+    },
+    [exampleQueries, loadEditors, setParameters]
+  );
+
+  // Opening an example adds a history entry, so back and forward must load the
+  // editors again from the URL
+  useEffect(() => {
+    if (!currentService) return;
+
+    const handlePopState = async () => {
+      lastNavigation.current += 1;
+      const navigation = lastNavigation.current;
+      const content = await loadEditorContent(
+        queryString.parse(window.location.search),
+        currentService
+      );
+      // Skip if the user has moved on in the meantime
+      if (navigation === lastNavigation.current) loadEditors(content);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [currentService, loadEditors]);
 
   const { variables, operationName } = parameters;
 
@@ -279,9 +296,17 @@ export const App: React.FC<AppProps> = ({
       currentExample,
       exampleHref: (key: string) =>
         exampleHref(currentServiceId ?? DEFAULT_SERVICE_ID, key),
+      openExample,
       findIdSession,
     }),
-    [response, exampleQueries, currentExample, currentServiceId, findIdSession]
+    [
+      response,
+      exampleQueries,
+      currentExample,
+      currentServiceId,
+      openExample,
+      findIdSession,
+    ]
   );
 
   const [tourOpen, setTourOpen] = useState(false);
@@ -314,11 +339,10 @@ export const App: React.FC<AppProps> = ({
       <div className="graphiql-wrapper">
         {queryInitialized ? (
           /* GraphiQL reads initialQuery/initialVariables once at mount (uncontrolled
-            store). Deep-links work because service/example/env changes hard-reload the
-            page. NOTE: browser back/forward that changes ?query in place is NOT reflected
-            in the editor without a remount. Do NOT add key={query}. Query state changes
-            on every keystroke and that would remount on each character. A correct fix keys
-            on a stable navigation identity; deferred. */
+            store). After that, EditorLoader changes what the editors hold: for
+            examples and browser back/forward. Service and environment changes reload
+            the page. Do NOT add key={query}. Query state changes on every keystroke
+            and that would remount on each character. */
           <AppPluginContext.Provider value={pluginContext}>
             <GraphiQL
               transport={transport}
@@ -335,6 +359,7 @@ export const App: React.FC<AppProps> = ({
               }
             >
               <ResultListener onResult={setResponse} />
+              <EditorLoader ref={editorLoader} />
               <Onboarding
                 response={response}
                 tourOpen={tourOpen}

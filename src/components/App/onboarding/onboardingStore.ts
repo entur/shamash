@@ -78,7 +78,7 @@ const parse = (raw: string | null): State => {
 /**
  * Remembers which onboarding hints someone has seen. A hint retires when they
  * act on it or close it, or once it has shown on MAX_VISITS browser sessions.
- * Opening an example reloads the page, so visits count sessions, not loads.
+ * Switching service reloads the page, so visits count sessions, not loads.
  */
 export function createOnboardingStore(
   local: Storage | undefined = defaultStorage('localStorage'),
