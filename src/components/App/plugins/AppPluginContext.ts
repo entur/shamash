@@ -31,9 +31,14 @@ export interface AppPluginContextValue {
   /** The latest response, for the map. */
   response: unknown;
   exampleKeys: string[];
-  /** The example the page was opened with (`?example=`), if any. */
+  /** The example that is open (`?example=`), if any. */
   currentExample?: string;
   exampleHref: (key: string) => string;
+  /**
+   * Opens an example without reloading the page. Returns false if it can't
+   * yet; its link still works then.
+   */
+  openExample: (key: string) => boolean;
   findIdSession: FindIdSession;
 }
 
@@ -41,6 +46,7 @@ export const AppPluginContext = createContext<AppPluginContextValue>({
   response: undefined,
   exampleKeys: [],
   exampleHref: () => '#',
+  openExample: () => false,
   findIdSession: createFindIdSession(),
 });
 

@@ -1,12 +1,19 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, type MouseEvent } from 'react';
 import { PanelHeader, Spinner } from '@graphiql/react';
 import { useAppPluginContext } from './AppPluginContext';
 import styles from './plugins.module.css';
 
 const MapView = lazy(() => import('../../MapView'));
 
+// With a modifier key, the browser opens the link in a new tab or window, or
+// downloads it
+const isPlainClick = (event: MouseEvent) =>
+  event.button === 0 &&
+  !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+
 export const ExamplesPanel = () => {
-  const { exampleKeys, currentExample, exampleHref } = useAppPluginContext();
+  const { exampleKeys, currentExample, exampleHref, openExample } =
+    useAppPluginContext();
   return (
     <section className={`graphiql-side-panel-content ${styles.panel}`}>
       <PanelHeader
@@ -22,6 +29,11 @@ export const ExamplesPanel = () => {
               <a
                 className={styles.example}
                 href={exampleHref(key)}
+                onClick={(event) => {
+                  if (isPlainClick(event) && openExample(key)) {
+                    event.preventDefault();
+                  }
+                }}
                 title={key}
                 aria-current={key === currentExample ? 'page' : undefined}
               >
