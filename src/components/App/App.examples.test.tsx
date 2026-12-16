@@ -180,7 +180,7 @@ describe('opening an example', () => {
 
     await open('tripQuery');
 
-    expect(window.history.length).toBe(length);
+    expect(window.history).toHaveLength(length);
   });
 
   test('leaves the URL alone while the editors are still loading', async () => {
